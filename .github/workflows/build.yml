@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[crypto]" pyinstaller
-      - run: pyinstaller --clean --onefile --name jwt-sentinel jwt_sentinel/__main__.py
+      - run: pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
       - run: pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
       - uses: actions/upload-artifact@v4
         with:

@@ -79,7 +79,7 @@ Build on the target operating system (Windows builds should run on Windows; Linu
 
 ```bash
 python -m pip install -e ".[crypto]" pyinstaller
-pyinstaller --clean --onefile --name jwt-sentinel jwt_sentinel/__main__.py
+pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
 pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
 ```
 
