@@ -37,7 +37,28 @@ def _reject_constant(value: str):
 
 def _json_segment(segment: str, label: str) -> dict[str, Any]:
     try:
-        obj = json.loads(b64url_decode(segment), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+        raw = b64url_decode(segment)
+        source = raw.decode("utf-8")
+        depth = 0
+        in_string = False
+        escaped = False
+        for char in source:
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+            elif char == '"':
+                in_string = True
+            elif char in "[{":
+                depth += 1
+                if depth > 128:
+                    raise JWTError(f"{label} exceeds the maximum JSON nesting depth (128)")
+            elif char in "]}":
+                depth -= 1
+        obj = json.loads(source, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
         raise JWTError(f"{label} is not valid JSON or exceeds parser limits") from exc
     if not isinstance(obj, dict):
