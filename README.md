@@ -1,52 +1,107 @@
-# JWT Sentinel
+# 🛡️ JWT Sentinel
 
-**Advanced JWT Security Analyzer**  
-Created by **Maloy Roy Orko — Web Security Insights**
+**Offline JWT security analysis, signature verification and local JWKS auditing**
 
-JWT Sentinel is an offline Python CLI and desktop application for inspecting compact JWTs, checking JOSE headers and claims, verifying signatures against explicitly supplied keys, reviewing local JWKS files.
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-blue)](https://github.com/Maloyroyorko/JWT-Analyzer/releases/tag/v1.0.0-rc.1)
+[![Tests](https://img.shields.io/badge/CI-6%2F6%20passed-brightgreen)](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379565145)
+[![License](https://img.shields.io/badge/license-CC0%201.0-lightgrey)](LICENSE)
 
-> **Version:** 1.0.0rc1 · **Status:** offline release candidate. This is a security-assessment utility, not a complete replacement for application-specific authorization testing or a production JWT verifier.
+Created by **Maloy Roy Orko — [Web Security Insights](https://www.websecurityinsights.my.id/)**.
 
-## Capabilities
+JWT Sentinel is an offline Python CLI and desktop application for inspecting compact JSON Web Tokens (JWTs), analyzing JOSE headers and claims, verifying signatures against explicitly supplied trusted keys, inspecting local JSON Web Key Sets (JWKS), and exporting diagnostic reports. It is designed for application developers, security engineers, students, and authorized security reviewers who need local token analysis without transmitting credentials.
 
-- Strict compact-JWT parsing, duplicate JSON member rejection, canonical base64url checks, non-finite NumericDate checks, and a 1 MiB input limit.
-- JOSE header and claim indicators: `alg`, `kid`, `jku`, `x5u`, embedded JWK, `crit`, `b64`, `exp`, `nbf`, `iat`, `iss`, and `aud`.
-- Explicit-key signature verification: HS256/384/512, RS256/384/512, PS256/384/512, ES256/384/512, and EdDSA (depending on key type and cryptography backend).
-- Local JWKS inspection and deterministic key selection by unique `kid`, with `alg`, `use`, and `key_ops` checks. RSA, EC, OKP and octet JWKs are supported for local verification.
-- Caller-supplied issuer and audience policy checks, plus clock leeway.
-- Finding correlation and operator-defined severity overrides (presentation only; no finding is hidden).
-- JSON and escaped HTML reports.
-- Tkinter desktop GUI with token loading, PEM/HMAC verification, local JWKS verification, issuer/audience checks and JSON/HTML export.
-- Deterministic malformed-input regression and mutation tests.
-- Windows/Linux GitHub Actions test and executable-build workflows.
+> **Current release: v1.0.0 RC1 (`1.0.0rc1`).** Published Windows and Linux executables passed automated build, regression, and startup/analysis smoke checks. Native human usability review and independent security review are yet to be completed. This is a release candidate, not a production authentication middleware or a guarantee of security.
 
-## Important interpretation limits
+## 📥 Downloads
 
-A decoded JWT is untrusted input until its signature and application-specific claim policy are verified. A token-side indicator does not prove that a remote service is vulnerable.
+**[Official release page](https://github.com/Maloyroyorko/JWT-Analyzer/releases/tag/v1.0.0-rc.1)**
 
-JWT Sentinel does not fetch `jku` or `x5u` URLs, crack secrets, or perform broad API discovery. Local JWKS files are read from disk; remote key retrieval is intentionally not automatic.
+| Operating system | Application | Download |
+| --- | --- | --- |
+| Windows | Desktop GUI | [jwt-sentinel-gui.exe](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel-gui.exe) |
+| Windows | Command-line interface | [jwt-sentinel.exe](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel.exe) |
+| Windows | SHA-256 manifest | [SHA256SUMS-windows.txt](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/SHA256SUMS-windows.txt) |
+| Linux | Desktop GUI | [jwt-sentinel-gui](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel-gui) |
+| Linux | Command-line interface | [jwt-sentinel](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel) |
+| Linux | SHA-256 manifest | [SHA256SUMS-linux.txt](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/SHA256SUMS-linux.txt) |
 
-## Requirements
+Standalone binaries do not require a separate Python installation. Use the executable built for your platform; Linux builds were produced on Ubuntu CI and have not been manually verified on every distribution. The GUI requires a working desktop session.
 
-- Python 3.10+
-- `cryptography` for cryptographic signature verification and JWK conversion
-- Tkinter for the desktop GUI (availability depends on your Python distribution)
+### Windows — install and run
 
-## Install
+1. Download the Windows executable(s) and checksum manifest into a dedicated folder.
+2. Open PowerShell in that folder and compare the displayed SHA-256 values with the official manifest.
 
-```bash
-git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
-cd JWT-Analyzer
-python -m venv .venv
-# Kali/Linux
-source .venv/bin/activate
-# Windows PowerShell
-# .venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[crypto]"
+```powershell
+Get-FileHash .\jwt-sentinel.exe -Algorithm SHA256
+Get-FileHash .\jwt-sentinel-gui.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS-windows.txt
 ```
 
-## CLI
+3. Double-click `jwt-sentinel-gui.exe` to open the graphical interface, or launch it from PowerShell.
+
+```powershell
+.\jwt-sentinel-gui.exe
+.\jwt-sentinel.exe --version
+.\jwt-sentinel.exe --help
+.\jwt-sentinel.exe --file .\token.txt
+```
+
+### Kali Linux / Ubuntu — install and run
+
+Download both Linux binaries and the manifest from the release page into the same directory.
+
+```bash
+sha256sum -c SHA256SUMS-linux.txt
+chmod +x jwt-sentinel jwt-sentinel-gui
+./jwt-sentinel --version
+./jwt-sentinel --help
+./jwt-sentinel --file token.txt
+./jwt-sentinel-gui
+```
+
+The desktop executable requires a graphical session. Use the CLI on a headless system. If a prebuilt binary is incompatible with your Linux distribution, follow the source installation instructions below.
+
+## ✨ Features
+
+| Capability | What JWT Sentinel provides |
+| --- | --- |
+| Compact JWT parsing | Header, payload, and signature structure; duplicate JSON member rejection; canonical Base64url checks; bounded input size and nesting. |
+| JOSE inspection | Analysis of algorithm, key identifiers, key-reference headers, embedded JWKs and critical extensions. |
+| Claims analysis | Checks of `exp`, `nbf`, `iat`, `iss`, `aud` and NumericDate types. |
+| Signature verification | Verification with explicitly supplied PEM keys or HMAC secrets, with supported algorithms listed below. |
+| Local JWKS auditing | Key inspection and deterministic selection using a unique `kid`, with declared key metadata checks. |
+| Finding correlation | Grouped findings, counts, severity presentation overrides, and an explanation of the result. |
+| Reports | Machine-readable JSON and safely escaped HTML exports. |
+| Desktop application | Token file loading, local signature/JWKS verification, claim checks and report export. |
+| CLI | Scriptable local analysis and reporting for Windows and Linux. |
+
+Supported signature algorithms include `HS256`, `HS384`, `HS512`, `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512`, and EdDSA, depending on key type and the cryptography backend. Local RSA, EC, OKP and octet JWKs are supported for verification.
+
+### What to expect — and what not to expect
+
+- Inspection identifies token-side security indicators and potential configuration concerns.
+- A signature result describes verification using the supplied key. It does not establish that the key is trusted by your application.
+- Claims require application-specific validation even when a signature is valid.
+- An exit code of zero means analysis/report generation completed; it is not an authorization or security verdict.
+- The offline edition never sends tokens to endpoints, discovers APIs, automatically fetches remote keys, or cracks secrets.
+- The CLI and GUI accept inputs up to the documented bounds; reports are assessment evidence, not proof of a remote vulnerability.
+
+## 🖥️ Using the desktop GUI
+
+1. Launch the desktop executable.
+2. Paste a synthetic JWT or load a local token text file.
+3. Optionally enter the expected issuer and audience.
+4. Analyze the token and review the decoded fields, verification state, claims and findings.
+5. To verify a signature, supply a local trusted PEM key, HMAC key file, or JWKS file through the relevant GUI action.
+6. Export JSON or HTML if needed.
+
+Changing the token or claim-policy inputs invalidates previous analysis results. Reanalyze before exporting. Store your token, key files and reports securely.
+
+## ⌨️ CLI usage
+
+The following commands assume an installed source package; substitute `./jwt-sentinel` on Linux or `.\jwt-sentinel.exe` in Windows PowerShell when using a downloaded binary.
+
 
 Prefer `--file` or standard input for live tokens. Putting a bearer token directly in a shell command can expose it through shell history or process listings.
 
@@ -90,51 +145,87 @@ Severity configuration example:
 
 Allowed values: `info`, `low`, `medium`, `high`, `critical`. Overrides are included with the original severity in the report. They do not alter verification state or confidence.
 
-## Desktop GUI
+## 🔧 Install from source
 
-Launch:
+Requirements: Python 3.10 or newer, Git, and Tkinter for the GUI. Install the `crypto` optional dependency group for signature verification and JWK conversion.
+
+### Kali Linux / Debian / Ubuntu
 
 ```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-tk
+git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
+cd JWT-Analyzer
+git checkout v1.0.0-rc.1
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[crypto]"
+jwt-sentinel --version
 jwt-sentinel-gui
-# or
-python sentinel_gui.py
 ```
 
-The GUI supports token analysis, loading a token file, issuer/audience checks, explicit PEM/HMAC verification, local JWKS verification, and JSON/HTML report export.
+### Windows PowerShell
 
-## Tests
+Install Python 3.10+ with Tkinter from [python.org](https://www.python.org/downloads/) and install Git before running these commands.
 
-Run the full local regression suite:
+```powershell
+git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
+cd JWT-Analyzer
+git checkout v1.0.0-rc.1
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[crypto]"
+.\.venv\Scripts\jwt-sentinel.exe --version
+.\.venv\Scripts\jwt-sentinel-gui.exe
+```
+
+You can also use `python -m jwt_sentinel` for CLI execution or `python sentinel_gui.py` to start the GUI from the source checkout.
+
+## 🧪 Testing and release validation
 
 ```bash
+python -m pip install -e ".[crypto,dev]"
 python -m unittest discover -s tests -v
 ```
 
-The suite includes deterministic malformed-input mutation tests, duplicate JSON member cases, oversized and deeply nested input cases, HMAC/RSA/ECDSA/JWKS verification, claim policy checks, severity correlation, desktop result-freshness checks and offline CLI checks. GitHub Actions runs the suite on Windows and Ubuntu with Python 3.10, 3.11 and 3.12.
+| Verification | v1.0.0 RC1 result |
+| --- | --- |
+| Local regression tests | 39/39 passed |
+| CI matrix | 6/6 jobs passed (Windows and Ubuntu, Python 3.10, 3.11, 3.12) |
+| Standalone CLI builds | Windows and Linux passed |
+| Standalone GUI builds and automated smoke tests | Windows and Linux passed |
+| SHA-256 checksum generation | Passed |
+| GitHub prerelease asset upload | Published |
+| Human Windows GUI usability review | Pending |
+| Independent security review | Pending |
 
-## Standalone executables
+Evidence: [CI tests](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379565145) · [Build and release workflow](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379564850) · [Stable release sign-off checklist](https://github.com/Maloyroyorko/JWT-Analyzer/issues/2).
 
-Build on the target operating system:
+The suite covers strict parsing, deterministic malformed-input mutation, oversized and deeply nested inputs, cryptographic verification, local JWKS handling, claim policy, finding correlation, escaped report output, GUI result freshness and offline CLI operation.
+
+## 📦 Build your own executables
+
+Run on the target OS inside the source checkout and its virtual environment.
 
 ```bash
-python -m pip install -e ".[crypto]" pyinstaller
+python -m pip install -e ".[crypto,dev]"
 pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
 pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
 ```
 
-The output is placed in `dist/`. The GitHub Actions build workflow creates CLI and GUI executables for Windows and Linux, runs CLI and GUI executable smoke checks, and generates SHA-256 checksum manifests. Pushing a `v*` tag triggers the release workflow. Stable publication additionally requires native desktop usability verification and independent review. The offline edition never sends tokens or makes endpoint requests.
+Binaries are written to `dist/`. GitHub Actions provides cross-platform regression testing, build and smoke checks, SHA-256 manifests and tagged release publication. Release candidates are marked as prereleases; stable sign-off requires review evidence.
 
-## Security and privacy
+## 🔒 Security, privacy and limitations
 
-- JWT parsing and local JWKS analysis run locally.
-- No telemetry or token upload is implemented.
-- Treat JWTs, HMAC secrets, private keys, decoded claims and reports as sensitive.
-- Never trust decoded claims without signature and policy validation.
-- Findings that depend on server behavior require manual confirmation.
+- Token analysis and key verification take place locally; the offline edition does not transmit tokens or retrieve remote keys.
+- Treat tokens, HMAC secrets, private keys, claims and report files as sensitive. Prefer synthetic tokens and test keys for learning.
+- Supply only trusted verification keys from the appropriate application or issuer.
+- Never treat decoded claims or a successful analysis command as authorization.
+- JWT Sentinel is not a replacement for a vetted production JWT library, application-specific validation or independent security assessment.
+- Report vulnerabilities responsibly through the process in [SECURITY.md](SECURITY.md).
 
-See [SECURITY.md](SECURITY.md) for responsible reporting and scope.
-
-## Standards references
+## 📚 Standards references
 
 - [RFC 7519 — JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519)
 - [RFC 8725 — JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725)
@@ -142,7 +233,7 @@ See [SECURITY.md](SECURITY.md) for responsible reporting and scope.
 - [RFC 7797 — JWS Unencoded Payload Option](https://www.rfc-editor.org/rfc/rfc7797)
 - [RFC 9068 — JWT Profile for OAuth 2.0 Access Tokens](https://www.rfc-editor.org/rfc/rfc9068)
 
-## Development milestones
+## 🗺️ Development milestones
 
 - [x] M01 — Compact JWT parser and decoder
 - [x] M02 — JOSE header and claims analysis
@@ -159,7 +250,7 @@ See [SECURITY.md](SECURITY.md) for responsible reporting and scope.
 
 Milestone completion means the described code and tests are present. It is not a claim of independent security certification or universal vulnerability detection.
 
-## Credits
+## 👤 Credits
 
 **Maloy Roy Orko**  
 **Web Security Insights**  
@@ -167,6 +258,6 @@ https://www.websecurityinsights.my.id/
 
 Repository: https://github.com/Maloyroyorko/JWT-Analyzer
 
-## License
+## 📄 License
 
 CC0 1.0 Universal. See [LICENSE](LICENSE).
