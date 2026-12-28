@@ -4,7 +4,7 @@
 
 JWT Sentinel is a local-first desktop and command-line utility for decoding JWTs, reviewing JOSE headers and claims, verifying signatures against explicitly supplied keys, and inspecting local JWKS documents.
 
-> **Project status:** early development (0.1.0). This is a useful initial analyzer, not a complete application penetration-testing framework. Findings are evidence-based indicators unless explicitly marked as cryptographically confirmed.
+> **Project status:** early development (0.2.0). This is a useful initial analyzer, not a complete application penetration-testing framework. Findings are evidence-based indicators unless explicitly marked as cryptographically confirmed.
 
 ## Features
 
@@ -13,14 +13,16 @@ JWT Sentinel is a local-first desktop and command-line utility for decoding JWTs
 - Claim review: `exp`, `nbf`, `iat`, `iss`, `aud` and basic type checks.
 - Explicit-key signature verification for HMAC, RSA PKCS#1 v1.5, RSA-PSS, ECDSA and EdDSA when supported by the installed `cryptography` backend.
 - Local JWKS review for malformed entries, duplicate `kid`, symmetric key exposure indicators and undersized RSA moduli.
-- JSON reports, CLI and Tkinter desktop interface.
+- JSON and escaped HTML reports, CLI and Tkinter desktop interface.
+- Caller-supplied issuer/audience policy checks with configurable clock leeway.
+- Opt-in authorized endpoint comparison: exactly two GET requests (no token, then bearer token), redirects disabled, response bodies omitted from reports.
 - Windows and Linux build workflows, unit tests and GitHub Actions.
 
 ## What it does not claim
 
 A token decoder cannot prove that a remote application accepts `alg=none`, is vulnerable to algorithm confusion, ignores expiration, trusts attacker-controlled JWKS URLs, or is susceptible to SSRF. Those require testing the actual verifier and its trust configuration. JWT Sentinel labels token-side observations as indicators and does not turn them into confirmed server vulnerabilities.
 
-The initial release does **not** perform remote endpoint scanning, automatic secret cracking, exploit payload delivery, or remote JWKS URL fetching. This avoids unsafe network behavior and keeps analysis reproducible and local.
+The tool does **not** perform remote JWKS URL fetching, automatic secret cracking, exploit payload delivery, or broad endpoint scanning. Its opt-in endpoint comparison sends only two GET requests to the exact supplied URL, does not follow redirects, and does not retain response bodies. A response difference is not proof of a vulnerability. This avoids unsafe network behavior and keeps analysis reproducible and local.
 
 ## Requirements
 
@@ -48,7 +50,10 @@ Avoid placing live bearer tokens directly in shell commands because command hist
 ```bash
 jwt-sentinel --file token.txt
 jwt-sentinel --file token.txt --key-file verification-key.pem
-jwt-sentinel --file token.txt --json report.json
+jwt-sentinel --file token.txt --json report.json --html report.html
+jwt-sentinel --file token.txt --issuer https://issuer.example --audience api://demo
+# Sends exactly two GET requests; use only on an endpoint you are authorized to test:
+jwt-sentinel --file token.txt --probe-url https://lab.example/api/me --confirm-authorized
 jwt-sentinel --jwks jwks.json
 cat token.txt | jwt-sentinel
 ```
@@ -114,10 +119,10 @@ python -m unittest discover -s tests -v
 - [x] M03 — Explicit-key signature verification foundation
 - [x] M04 — Algorithm and key security indicators
 - [x] M05 — Local JWKS inspection
-- [ ] M06 — Expanded cryptographic and token-profile regression coverage
-- [ ] M07 — Authorized API verifier testing (opt-in, scoped targets)
+- [x] M06 — Expanded parsing, claim-policy and HMAC regression coverage
+- [x] M07 — Opt-in two-request authorized endpoint comparison (not a full verifier test suite)
 - [ ] M08 — Finding correlation and configurable severity
-- [ ] M09 — HTML report and richer GUI
+- [x] M09 — HTML report (GUI remains basic)
 - [ ] M10 — Fuzzing and security regression suite
 - [x] M11 — Initial documentation and installation
 - [x] M12 — Cross-platform executable build workflow

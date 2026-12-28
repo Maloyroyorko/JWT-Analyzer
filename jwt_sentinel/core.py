@@ -99,7 +99,7 @@ def verify_signature(result: Analysis, key: str | bytes) -> bool:
     data = result.signing_input.encode("ascii")
     try:
         from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import padding, ec, utils, ed25519, ed448
+        from cryptography.hazmat.primitives.asymmetric import padding, ec, utils, ed25519, ed448, rsa
         from cryptography.hazmat.primitives.hmac import HMAC
         from cryptography.hazmat.primitives import hmac
     except ImportError as exc:
@@ -116,15 +116,25 @@ def verify_signature(result: Analysis, key: str | bytes) -> bool:
             except Exception as exc: raise JWTError("Key must be a PEM public or private key") from exc
         digest = {"256":hashes.SHA256,"384":hashes.SHA384,"512":hashes.SHA512}
         if alg.startswith("RS"):
+            if not isinstance(pub, rsa.RSAPublicKey) or pub.key_size < 2048:
+                raise JWTError("RS algorithms require an RSA public key of at least 2048 bits")
             h = digest[alg[-3:]](); pub.verify(result.signature,data,padding.PKCS1v15(),h)
         elif alg.startswith("PS"):
+            if not isinstance(pub, rsa.RSAPublicKey) or pub.key_size < 2048:
+                raise JWTError("PS algorithms require an RSA public key of at least 2048 bits")
             h = digest[alg[-3:]](); pub.verify(result.signature,data,padding.PSS(mgf=padding.MGF1(h),salt_length=h.digest_size),h)
         elif alg.startswith("ES"):
-            h = digest[alg[-3:]](); size = (pub.curve.key_size + 7)//8
+            h = digest[alg[-3:]]()
+            expected_curve = {"ES256":"secp256r1","ES384":"secp384r1","ES512":"secp521r1"}[alg]
+            if not isinstance(pub, ec.EllipticCurvePublicKey) or pub.curve.name != expected_curve:
+                raise JWTError(f"{alg} requires curve {expected_curve}")
+            size = (pub.curve.key_size + 7)//8
             if len(result.signature) != size*2: raise JWTError("Invalid raw ECDSA signature length")
             r = int.from_bytes(result.signature[:size],"big"); s = int.from_bytes(result.signature[size:],"big")
             pub.verify(utils.encode_dss_signature(r,s),data,ec.ECDSA(h))
         else:
+            if not isinstance(pub, (ed25519.Ed25519PublicKey, ed448.Ed448PublicKey)):
+                raise JWTError("EdDSA requires an Ed25519 or Ed448 public key")
             pub.verify(result.signature,data)
     else:
         raise JWTError(f"Unsupported or disallowed algorithm: {alg}")
