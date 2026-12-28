@@ -16,7 +16,7 @@ JWT Sentinel is a local-first desktop and command-line utility for decoding JWTs
 - Deterministic local JWKS key selection and signature verification for RSA, EC, OKP and HMAC keys (with strict `kid`, `alg`, `use` and `key_ops` checks).
 - JSON and escaped HTML reports, CLI and Tkinter desktop interface.
 - Caller-supplied issuer/audience policy checks with configurable clock leeway.
-- Opt-in authorized endpoint comparison: exactly two GET requests (no token, then bearer token), redirects disabled, response bodies omitted from reports.
+- Opt-in authorized endpoint comparison: at most four GET requests (no token, supplied token, tampered signature, and `alg=none`) (no token, then bearer token), redirects disabled, response bodies omitted from reports.
 - Windows and Linux build workflows, unit tests and GitHub Actions.
 
 ## What it does not claim

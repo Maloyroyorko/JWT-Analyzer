@@ -12,7 +12,7 @@ Please use GitHub's private vulnerability reporting feature when available. Do n
 
 - JWTs and signing keys are secrets. Do not paste production tokens into public issue reports.
 - Reports may contain decoded claims and endpoint URLs. Store and share them as sensitive assessment artifacts.
-- The optional endpoint comparison sends one unauthenticated GET and one bearer-authenticated GET to the exact configured URL. It refuses non-loopback plain HTTP and does not follow redirects.
+- The optional endpoint comparison sends up to four GET requests: no token, supplied token, tampered signature and `alg=none` to the exact configured URL. It refuses non-loopback plain HTTP and does not follow redirects.
 - The tool does not fetch attacker-supplied `jku` or `x5u` URLs.
 - Never treat decoded claims as authenticated until signature and application claim policy have been verified.
 

@@ -1,11 +1,11 @@
-"""Opt-in, low-impact JWT bearer-token endpoint comparison."""
+"""Opt-in, low-impact JWT verifier probes against an explicitly authorized endpoint."""
 from __future__ import annotations
-import ipaddress
+import ipaddress, hashlib, json
 from dataclasses import asdict
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from .core import Finding, JWTError
+from .core import Finding, JWTError, b64url_encode
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -26,13 +26,32 @@ def _request(url: str, token: str | None, timeout: float):
         body = exc.read(65537)
     except (URLError, TimeoutError, OSError) as exc:
         raise JWTError(f"Endpoint request failed: {exc}") from exc
-    return status, body[:65536]
+    body = body[:65536]
+    return {"status": status, "body_sha256": hashlib.sha256(body).hexdigest()}
+
+def _unsigned_variant(token: str) -> str:
+    try:
+        _, payload, _ = token.split(".")
+        claims = json.loads(__import__("base64").urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except Exception as exc:
+        raise JWTError("Cannot construct unsigned-token probe from this token") from exc
+    header = b64url_encode(json.dumps({"alg":"none","typ":"JWT"},separators=(",",":")).encode())
+    body = b64url_encode(json.dumps(claims,separators=(",",":")).encode())
+    return header + "." + body + "."
+
+def _tampered_variant(token: str) -> str | None:
+    parts = token.split(".")
+    if len(parts) != 3 or not parts[2]:
+        return None
+    sig = parts[2]
+    replacement = "A" if sig[0] != "A" else "B"
+    return parts[0] + "." + parts[1] + "." + replacement + sig[1:]
 
 def compare_endpoint(url: str, token: str, timeout: float = 8.0) -> dict:
-    """Compare unauthenticated and bearer-authenticated GET responses.
+    """Perform bounded GET-only checks: no auth, supplied token, bad signature, alg=none.
 
-    Sends exactly two GET requests to the exact user-supplied URL. Redirects
-    are not followed and response bodies are not retained in the report.
+    Requests go only to the exact configured URL; redirects are disabled and response
+    bodies are reduced to SHA-256 fingerprints and discarded.
     """
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
@@ -48,19 +67,31 @@ def compare_endpoint(url: str, token: str, timeout: float = 8.0) -> dict:
         raise JWTError("A non-empty single-line JWT is required")
     if timeout < 1 or timeout > 15:
         raise JWTError("Timeout must be between 1 and 15 seconds")
-    baseline_status, baseline_body = _request(url, None, timeout)
-    token_status, token_body = _request(url, token, timeout)
+
+    baseline = _request(url, None, timeout)
+    supplied = _request(url, token, timeout)
+    cases = {"no_token": baseline, "supplied_token": supplied}
+    tampered = _tampered_variant(token)
+    if tampered:
+        cases["tampered_signature"] = _request(url, tampered, timeout)
+    unsigned = _unsigned_variant(token)
+    cases["alg_none"] = _request(url, unsigned, timeout)
+
     findings = []
-    if token_status == baseline_status and token_body == baseline_body:
-        findings.append(Finding("API-AUTH-NO-DIFFERENCE", "medium", "No observable response difference",
-            "The unauthenticated and bearer-token requests returned identical status and body. This is an indicator only; endpoint semantics may make identical responses expected."))
-    elif token_status in (401, 403):
-        findings.append(Finding("API-AUTH-REJECTED", "info", "Bearer token was rejected",
-            f"The endpoint returned HTTP {token_status} for the supplied token."))
-    else:
-        findings.append(Finding("API-AUTH-RESPONSE-DIFFERS", "info", "Bearer request differs from baseline",
-            f"Unauthenticated status: {baseline_status}; bearer status: {token_status}. A response difference does not by itself prove authorization correctness."))
-    return {"target": url, "method": "GET", "baseline_status": baseline_status,
-            "bearer_status": token_status, "body_comparison": "different" if baseline_body != token_body else "identical",
-            "findings": [asdict(x) for x in findings],
-            "limitations": "Two GET requests only. No redirects followed. No response bodies retained. Interpret results manually."}
+    denied_baseline = baseline["status"] in (401, 403)
+    if denied_baseline:
+        for case_name in ("tampered_signature", "alg_none"):
+            case = cases.get(case_name)
+            if case and 200 <= case["status"] < 300:
+                findings.append(Finding("API-JWT-INVALID-TOKEN-ACCEPTED", "high",
+                    f"Potential {case_name.replace('_',' ')} acceptance",
+                    f"The baseline was denied (HTTP {baseline['status']}), but the {case_name} probe returned HTTP {case['status']}. Review response semantics and repeat safely; this is not proof by status alone.",
+                    "needs_manual_confirmation"))
+    if not findings:
+        findings.append(Finding("API-JWT-PROBES-NO-BYPASS-INDICATOR", "info",
+            "No invalid-token acceptance indicator observed",
+            "No tested invalid-token case returned a 2xx response while the no-token baseline was denied. This limited test cannot prove the endpoint is secure.",
+            "indicator"))
+    return {"target": url, "method": "GET", "requests_sent": len(cases),
+            "cases": cases, "findings": [asdict(x) for x in findings],
+            "limitations": "At most four GET requests. No redirects followed. Bodies are fingerprinted then discarded. Only signature tampering and alg=none are probed; no vulnerability is confirmed by status alone."}

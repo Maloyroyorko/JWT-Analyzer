@@ -82,4 +82,29 @@ class ExpandedTests(unittest.TestCase):
             "crv":"P-256","x":enc_bytes(pub.x.to_bytes(32,"big")),"y":enc_bytes(pub.y.to_bytes(32,"big"))}]}
         self.assertEqual(verify_with_jwks(parse_token(token),jwks),"ec-key")
 
+
+    def test_authorized_probe_flags_alg_none_acceptance(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                auth=self.headers.get("Authorization","")
+                if auth.startswith("Bearer ") and auth.endswith("."):
+                    self.send_response(200); body=b"protected"
+                elif auth.startswith("Bearer "):
+                    self.send_response(200); body=b"protected"
+                else:
+                    self.send_response(401); body=b"denied"
+                self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
+            def log_message(self,*args): pass
+        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+        thread=Thread(target=server.serve_forever,daemon=True); thread.start()
+        try:
+            token=signed_hs256({"sub":"probe"},b"secret","k")
+            result=compare_endpoint(f"http://127.0.0.1:{server.server_port}/private",token)
+            self.assertEqual(result["requests_sent"],4)
+            self.assertTrue(any(x["code"]=="API-JWT-INVALID-TOKEN-ACCEPTED" for x in result["findings"]))
+        finally:
+            server.shutdown(); server.server_close(); thread.join(timeout=2)
+
 if __name__=="__main__": unittest.main()
