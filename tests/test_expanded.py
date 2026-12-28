@@ -53,4 +53,33 @@ class ExpandedTests(unittest.TestCase):
     def test_jwks_requires_kid(self):
         token=signed_hs256({"sub":"demo"},b"secret")
         with self.assertRaises(JWTError): verify_with_jwks(parse_token(token),{"keys":[]})
+
+    def test_rs256_jwks_signature(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa, padding
+        from cryptography.hazmat.primitives import hashes
+        key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        pub=key.public_key().public_numbers()
+        head=enc({"alg":"RS256","kid":"rsa-key"}); body=enc({"sub":"rsa-test"})
+        signing=(head+"."+body).encode()
+        sig=key.sign(signing,padding.PKCS1v15(),hashes.SHA256())
+        token=head+"."+body+"."+enc_bytes(sig)
+        jwks={"keys":[{"kty":"RSA","kid":"rsa-key","alg":"RS256","use":"sig","key_ops":["verify"],
+            "n":enc_bytes(pub.n.to_bytes((pub.n.bit_length()+7)//8,"big")),
+            "e":enc_bytes(pub.e.to_bytes((pub.e.bit_length()+7)//8,"big"))}]}
+        self.assertEqual(verify_with_jwks(parse_token(token),jwks),"rsa-key")
+    def test_es256_jwks_signature(self):
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        from cryptography.hazmat.primitives import hashes
+        key=ec.generate_private_key(ec.SECP256R1())
+        pub=key.public_key().public_numbers()
+        head=enc({"alg":"ES256","kid":"ec-key"}); body=enc({"sub":"ec-test"})
+        signing=(head+"."+body).encode()
+        der=key.sign(signing,ec.ECDSA(hashes.SHA256()))
+        rr,ss=utils.decode_dss_signature(der)
+        sig=rr.to_bytes(32,"big")+ss.to_bytes(32,"big")
+        token=head+"."+body+"."+enc_bytes(sig)
+        jwks={"keys":[{"kty":"EC","kid":"ec-key","alg":"ES256","use":"sig","key_ops":["verify"],
+            "crv":"P-256","x":enc_bytes(pub.x.to_bytes(32,"big")),"y":enc_bytes(pub.y.to_bytes(32,"big"))}]}
+        self.assertEqual(verify_with_jwks(parse_token(token),jwks),"ec-key")
+
 if __name__=="__main__": unittest.main()
