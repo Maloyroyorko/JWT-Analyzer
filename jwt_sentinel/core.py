@@ -8,19 +8,33 @@ class JWTError(ValueError):
     pass
 
 def b64url_decode(value: str) -> bytes:
-    if not isinstance(value, str) or not value or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=" for c in value):
+    if not isinstance(value, str) or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=" for c in value):
         raise JWTError("Invalid base64url segment")
+    if len(value) % 4 == 1 or value.count("=") > 2 or ("=" in value and not value.endswith("=" * value.count("="))):
+        raise JWTError("Invalid base64url padding")
+    raw = value.rstrip("=")
     try:
-        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        decoded = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
     except Exception as exc:
         raise JWTError("Invalid base64url encoding") from exc
+    if b64url_encode(decoded) != raw:
+        raise JWTError("Non-canonical base64url encoding")
+    return decoded
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise JWTError(f"Duplicate JSON member: {key}")
+        result[key] = value
+    return result
 
 def b64url_encode(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
 def _json_segment(segment: str, label: str) -> dict[str, Any]:
     try:
-        obj = json.loads(b64url_decode(segment))
+        obj = json.loads(b64url_decode(segment), object_pairs_hook=_unique_object)
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise JWTError(f"{label} is not valid JSON") from exc
     if not isinstance(obj, dict):
@@ -70,11 +84,19 @@ def parse_token(token: str) -> Analysis:
             findings.append(Finding("JWT-REMOTE-KEY-URL","medium",f"Remote key URL header: {name}",f"The token supplies {name}. Trust and retrieval policy must be validated; presence alone is not SSRF."))
     if "jwk" in header:
         findings.append(Finding("JWT-EMBEDDED-JWK","medium","Embedded JWK header","The token carries a key. Verify that the application binds trusted keys rather than trusting attacker-supplied material."))
+    if "crit" in header:
+        crit = header["crit"]
+        if not isinstance(crit, list) or not all(isinstance(x, str) for x in crit):
+            findings.append(Finding("JWT-CRIT-MALFORMED","high","Malformed crit header","The crit parameter must be an array of header parameter names."))
+        elif crit:
+            findings.append(Finding("JWT-CRIT-UNSUPPORTED","high","Critical JOSE extensions require handling","The token declares critical extensions; every listed extension must be understood and processed by the verifier."))
+    if header.get("b64") is False:
+        findings.append(Finding("JWT-DETACHED-PAYLOAD","medium","Unencoded payload mode declared","RFC 7797 b64=false requires explicit critical-header handling and detached payload processing."))
     if "kid" in header and not isinstance(header["kid"], (str,int)):
         findings.append(Finding("JWT-KID-TYPE","low","Unusual kid type","The key identifier is not a string or integer."))
     now = int(time.time())
     for claim in ("exp","nbf","iat"):
-        if claim in claims and not isinstance(claims[claim], (int,float)):
+        if claim in claims and (isinstance(claims[claim], bool) or not isinstance(claims[claim], (int,float))):
             findings.append(Finding("JWT-CLAIM-TYPE","medium",f"Invalid {claim} claim type",f"{claim} should be a NumericDate number."))
     if "exp" not in claims:
         findings.append(Finding("JWT-EXP-MISSING","medium","Expiration claim absent","No exp claim is present. Whether this is unsafe depends on the token profile and server policy."))
