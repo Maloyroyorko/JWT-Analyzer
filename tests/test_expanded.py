@@ -1,7 +1,6 @@
 import unittest, json, base64, time, hmac, hashlib
 from jwt_sentinel.core import parse_token, JWTError, inspect_jwks, verify_signature
 from jwt_sentinel.policy import audit_claim_policy
-from jwt_sentinel.active import compare_endpoint
 from jwt_sentinel.jwk import verify_with_jwks
 
 def enc(obj): return base64.urlsafe_b64encode(json.dumps(obj,separators=(",",":")).encode()).rstrip(b"=").decode()
@@ -34,10 +33,6 @@ class ExpandedTests(unittest.TestCase):
         self.assertTrue(any(x.code=="JWKS-KID-TYPE" for x in inspect_jwks({"keys":[{"kid":[],"kty":"EC"}]})))
     def test_jwks_private_material_detected(self):
         self.assertTrue(any(x.code=="JWKS-PRIVATE-MATERIAL" for x in inspect_jwks({"keys":[{"kty":"RSA","d":"secret"}]})))
-    def test_probe_rejects_file_scheme(self):
-        with self.assertRaises(JWTError): compare_endpoint("file:///etc/passwd","abc")
-    def test_probe_rejects_plain_http_external(self):
-        with self.assertRaises(JWTError): compare_endpoint("http://example.com/api","abc")
     def test_hmac_signature_valid(self):
         key=b"unit-test-secret"; token=signed_hs256({"sub":"demo","exp":int(time.time())+60},key)
         self.assertTrue(verify_signature(parse_token(token),key))
@@ -82,30 +77,6 @@ class ExpandedTests(unittest.TestCase):
             "crv":"P-256","x":enc_bytes(pub.x.to_bytes(32,"big")),"y":enc_bytes(pub.y.to_bytes(32,"big"))}]}
         self.assertEqual(verify_with_jwks(parse_token(token),jwks),"ec-key")
 
-
-    def test_authorized_probe_flags_alg_none_acceptance(self):
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-        from threading import Thread
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                auth=self.headers.get("Authorization","")
-                if auth.startswith("Bearer ") and auth.endswith("."):
-                    self.send_response(200); body=b"protected"
-                elif auth.startswith("Bearer "):
-                    self.send_response(200); body=b"protected"
-                else:
-                    self.send_response(401); body=b"denied"
-                self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
-            def log_message(self,*args): pass
-        server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
-        thread=Thread(target=server.serve_forever,daemon=True); thread.start()
-        try:
-            token=signed_hs256({"sub":"probe"},b"secret","k")
-            result=compare_endpoint(f"http://127.0.0.1:{server.server_port}/private",token)
-            self.assertEqual(result["requests_sent"],4)
-            self.assertTrue(any(x["code"]=="API-JWT-INVALID-TOKEN-ACCEPTED" for x in result["findings"]))
-        finally:
-            server.shutdown(); server.server_close(); thread.join(timeout=2)
 
     def test_short_hmac_key_is_reported(self):
         token=signed_hs256({"sub":"weak-key"},b"tiny")

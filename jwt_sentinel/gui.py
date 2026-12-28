@@ -1,6 +1,7 @@
 """Desktop interface for local JWT analysis and reporting."""
 from __future__ import annotations
-import json
+import json, sys
+from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import parse_token, verify_with_error, JWTError
@@ -39,21 +40,55 @@ class App(tk.Tk):
         self.output=tk.Text(self,wrap="word",bg="#171b22",fg="#e5e7eb",insertbackground="white",relief="flat")
         self.output.pack(fill="both",expand=True,padx=18,pady=12)
         self.result=None
+        self.result_input=None
+        self.token.edit_modified(False)
+        self.token.bind("<<Modified>>", self._token_changed)
+        self.issuer.trace_add("write", self._input_changed)
+        self.audience.trace_add("write", self._input_changed)
+
+    def _snapshot(self):
+        return (self.token.get("1.0","end").strip(), self.issuer.get().strip(), self.audience.get().strip())
+
+    def _invalidate_result(self):
+        self.result=None
+        self.result_input=None
+        self.output.delete("1.0","end")
+        self.status.set("Input changed — analyze again before verification or export.")
+
+    def _input_changed(self, *_):
+        if self.result is not None and self.result_input != self._snapshot():
+            self._invalidate_result()
+
+    def _token_changed(self, _event=None):
+        if self.token.edit_modified():
+            self.token.edit_modified(False)
+            self._input_changed()
+
+    def _has_current_result(self):
+        self._input_changed()
+        return self.result is not None
 
     def load_token(self):
         path=filedialog.askopenfilename(title="Select JWT text file",filetypes=[("Text files","*.txt"),("All files","*.*")])
         if path:
             try:
-                with open(path,encoding="utf-8") as stream: data=stream.read()
+                with open(path,"rb") as stream: data=stream.read(1_048_577)
+                if len(data)>1_048_576: raise JWTError("Token file exceeds 1 MiB")
+                data=data.decode("utf-8")
+                self._invalidate_result()
                 self.token.delete("1.0","end"); self.token.insert("1.0",data)
                 self.status.set("Token loaded locally.")
-            except OSError as exc: messagebox.showerror("File error",str(exc))
+            except (OSError,UnicodeError,JWTError) as exc: messagebox.showerror("File error",str(exc))
 
     def analyze(self):
+        self._invalidate_result()
         try:
-            self.result=parse_token(self.token.get("1.0","end").strip())
-            self._apply_policy(); self.render()
-        except (JWTError,OSError) as exc: messagebox.showerror("Analysis error",str(exc))
+            snapshot=self._snapshot()
+            self.result=parse_token(snapshot[0])
+            self._apply_policy(); self.result_input=snapshot; self.render()
+        except (JWTError,OSError,ValueError,OverflowError,RecursionError) as exc:
+            self._invalidate_result()
+            messagebox.showerror("Analysis error",str(exc))
 
     def _apply_policy(self):
         if not self.result: return
@@ -62,24 +97,31 @@ class App(tk.Tk):
         self.result.findings.extend(audit_claim_policy(self.result,issuer,audience))
 
     def verify_key(self):
-        if not self.result: self.analyze()
-        if not self.result: return
+        self.analyze()
+        if not self._has_current_result(): return
         path=filedialog.askopenfilename(title="Select HMAC secret or PEM key")
         if path:
             try:
-                with open(path,"rb") as stream: key=stream.read()
+                with open(path,"rb") as stream: key=stream.read(1_048_577)
+                if len(key)>1_048_576: raise JWTError("Key file exceeds 1 MiB")
                 verify_with_error(self.result,key); self.render()
-            except OSError as exc: messagebox.showerror("Key error",str(exc))
+            except (OSError,JWTError) as exc: messagebox.showerror("Key error",str(exc))
 
     def verify_jwks(self):
-        if not self.result: self.analyze()
-        if not self.result: return
+        self.analyze()
+        if not self._has_current_result(): return
         path=filedialog.askopenfilename(title="Select local JWKS JSON",filetypes=[("JSON files","*.json"),("All files","*.*")])
         if path:
             try:
-                with open(path,encoding="utf-8") as stream: document=json.load(stream)
+                with open(path,"rb") as stream: raw=stream.read(1_048_577)
+                if len(raw)>1_048_576: raise JWTError("JWKS file exceeds 1 MiB")
+                document=json.loads(raw.decode("utf-8"))
                 verify_with_jwks(self.result,document); self.render()
-            except (OSError,json.JSONDecodeError,JWTError) as exc: messagebox.showerror("JWKS verification error",str(exc))
+            except (OSError,UnicodeError,ValueError,JWTError,RecursionError,AttributeError,TypeError) as exc:
+                self.result.verified=False
+                self.result.verification="invalid: JWKS verification unsuccessful"
+                self.render()
+                messagebox.showerror("JWKS verification error",str(exc))
 
     def render(self):
         self.output.delete("1.0","end")
@@ -87,7 +129,7 @@ class App(tk.Tk):
         self.status.set(f"Analysis ready • Signature: {self.result.verification} • Findings: {len(self.result.findings)}")
 
     def save_json(self):
-        if not self.result: return
+        if not self._has_current_result(): return
         path=filedialog.asksaveasfilename(defaultextension=".json",filetypes=[("JSON","*.json")])
         if path:
             try:
@@ -95,10 +137,29 @@ class App(tk.Tk):
             except OSError as exc: messagebox.showerror("Save error",str(exc))
 
     def save_html(self):
-        if not self.result: return
+        if not self._has_current_result(): return
         path=filedialog.asksaveasfilename(defaultextension=".html",filetypes=[("HTML","*.html")])
         if path:
             try: write_html(self.result.to_dict(),path)
             except OSError as exc: messagebox.showerror("Save error",str(exc))
 
-def main(): App().mainloop()
+def main():
+    if len(sys.argv)==3 and sys.argv[1]=="--smoke-test":
+        from .core import b64url_encode
+        app=App()
+        try:
+            app.update_idletasks()
+            app.update()
+            parts=[b64url_encode(b'{"alg":"HS256"}'),b64url_encode(b'{"sub":"synthetic-gui-smoke"}'),""]
+            app.token.insert("1.0",".".join(parts))
+            app.analyze()
+            if not app._has_current_result() or app.result.claims.get("sub")!="synthetic-gui-smoke":
+                raise RuntimeError("Desktop analysis smoke check failed")
+            app.issuer.set("changed")
+            if app._has_current_result():
+                raise RuntimeError("Desktop stale-state smoke check failed")
+            Path(sys.argv[2]).write_text("JWT Sentinel GUI smoke passed",encoding="utf-8")
+        finally:
+            app.destroy()
+        return
+    App().mainloop()

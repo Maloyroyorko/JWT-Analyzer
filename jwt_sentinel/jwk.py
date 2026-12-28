@@ -66,7 +66,9 @@ def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
         raise JWTError(f"Malformed selected JWK: {exc}") from exc
     if item.get("kty") == "oct" and result.header.get("alg") not in ("HS256", "HS384", "HS512"):
         raise JWTError("Symmetric JWK cannot verify an asymmetric JWT algorithm")
-    if item.get("kty") != "oct" and result.header.get("alg", "").startswith("HS"):
+    if not isinstance(result.header.get("alg"), str):
+        raise JWTError("JWT algorithm must be a string")
+    if item.get("kty") != "oct" and result.header["alg"].startswith("HS"):
         raise JWTError("Asymmetric JWK cannot verify an HMAC JWT algorithm")
     try:
         verify_signature(result, key)
