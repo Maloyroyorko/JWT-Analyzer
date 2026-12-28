@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jwt-sentinel"
+version = "0.1.0"
+description = "Local-first JWT security analyzer by Web Security Insights"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "CC0-1.0"}
+authors = [{name = "Maloy Roy Orko"}]
+dependencies = []
+
+[project.optional-dependencies]
+crypto = ["cryptography>=42.0"]
+dev = ["pytest>=8", "pyinstaller>=6", "build>=1"]
+
+[project.scripts]
+jwt-sentinel = "jwt_sentinel.cli:main"
+jwt-sentinel-gui = "jwt_sentinel.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["jwt_sentinel*"]
