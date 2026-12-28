@@ -38,9 +38,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#11151b;padding:1rem;
 </style></head><body><main><h1>JWT SENTINEL</h1>
 <p>Security analysis report · Maloy Roy Orko — Web Security Insights</p>
 <section><h2>Finding summary</h2><pre>"""+summary_html+"""</pre></section>
-<section><h2>Findings (including nested endpoint checks)</h2>
+<section><h2>Findings</h2>
 <table><thead><tr><th>Severity</th><th>Code</th><th>Finding</th><th>Details</th><th>Confidence</th></tr></thead><tbody>"""+ "".join(rows)+"""</tbody></table></section>
 <section><h2>Complete machine-readable result</h2><pre>"""+safe+"""</pre></section>
-<p>Unverified JWT claims are attacker-controlled input. Findings requiring server behavior need contextual manual confirmation.</p>
+<p>Unverified JWT claims are attacker-controlled input. A token-side finding alone is not evidence of a server-side vulnerability.</p>
 </main></body></html>"""
     Path(destination).write_text(document,encoding="utf-8")

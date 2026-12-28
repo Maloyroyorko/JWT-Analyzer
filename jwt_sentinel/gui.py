@@ -1,6 +1,7 @@
 """Desktop interface for local JWT analysis and reporting."""
 from __future__ import annotations
-import json
+import json, sys
+from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from .core import parse_token, verify_with_error, JWTError
@@ -142,4 +143,23 @@ class App(tk.Tk):
             try: write_html(self.result.to_dict(),path)
             except OSError as exc: messagebox.showerror("Save error",str(exc))
 
-def main(): App().mainloop()
+def main():
+    if len(sys.argv)==3 and sys.argv[1]=="--smoke-test":
+        from .core import b64url_encode
+        app=App()
+        try:
+            app.update_idletasks()
+            app.update()
+            parts=[b64url_encode(b'{"alg":"HS256"}'),b64url_encode(b'{"sub":"synthetic-gui-smoke"}'),""]
+            app.token.insert("1.0",".".join(parts))
+            app.analyze()
+            if not app._has_current_result() or app.result.claims.get("sub")!="synthetic-gui-smoke":
+                raise RuntimeError("Desktop analysis smoke check failed")
+            app.issuer.set("changed")
+            if app._has_current_result():
+                raise RuntimeError("Desktop stale-state smoke check failed")
+            Path(sys.argv[2]).write_text("JWT Sentinel GUI smoke passed",encoding="utf-8")
+        finally:
+            app.destroy()
+        return
+    App().mainloop()

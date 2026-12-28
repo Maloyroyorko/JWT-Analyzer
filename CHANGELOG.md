@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0rc1 — Offline release candidate
+
+- Offline token inspection, explicit-key verification and local JWKS analysis only.
+- Removed remote endpoint testing from this edition.
+- Hardened GUI verification state and bounded local file reads.
+- Added packaged GUI smoke check and offline CLI regression coverage.
+- Stable sign-off requires native desktop review and independent security review.
+
 ## 0.3.0 — Development milestone
 
 - Added finding correlation and validated severity overrides.

@@ -3,9 +3,9 @@
 **Advanced JWT Security Analyzer**  
 Created by **Maloy Roy Orko — Web Security Insights**
 
-JWT Sentinel is a local-first Python CLI and desktop application for inspecting compact JWTs, checking JOSE headers and claims, verifying signatures against explicitly supplied keys, reviewing local JWKS files, and performing bounded GET-only checks against endpoints you are authorized to test.
+JWT Sentinel is an offline Python CLI and desktop application for inspecting compact JWTs, checking JOSE headers and claims, verifying signatures against explicitly supplied keys, reviewing local JWKS files.
 
-> **Version:** 0.3.0 · **Status:** active development. This is a security-assessment utility, not a complete replacement for application-specific authorization testing or a production JWT verifier.
+> **Version:** 1.0.0rc1 · **Status:** offline release candidate. This is a security-assessment utility, not a complete replacement for application-specific authorization testing or a production JWT verifier.
 
 ## Capabilities
 
@@ -14,7 +14,6 @@ JWT Sentinel is a local-first Python CLI and desktop application for inspecting 
 - Explicit-key signature verification: HS256/384/512, RS256/384/512, PS256/384/512, ES256/384/512, and EdDSA (depending on key type and cryptography backend).
 - Local JWKS inspection and deterministic key selection by unique `kid`, with `alg`, `use`, and `key_ops` checks. RSA, EC, OKP and octet JWKs are supported for local verification.
 - Caller-supplied issuer and audience policy checks, plus clock leeway.
-- Opt-in endpoint checks: no-token baseline, supplied token, tampered-signature token, and `alg=none` token. At most four GET requests; no redirects followed; response bodies are fingerprinted and discarded.
 - Finding correlation and operator-defined severity overrides (presentation only; no finding is hidden).
 - JSON and escaped HTML reports.
 - Tkinter desktop GUI with token loading, PEM/HMAC verification, local JWKS verification, issuer/audience checks and JSON/HTML export.
@@ -24,8 +23,6 @@ JWT Sentinel is a local-first Python CLI and desktop application for inspecting 
 ## Important interpretation limits
 
 A decoded JWT is untrusted input until its signature and application-specific claim policy are verified. A token-side indicator does not prove that a remote service is vulnerable.
-
-The endpoint check is deliberately narrow. It sends up to four GET requests to the exact URL supplied by the operator. It does not follow redirects, crawl routes, change HTTP methods, or execute exploit payloads. A 2xx response is only an indicator and must be manually reviewed against endpoint semantics. Only use it on systems you own or have explicit permission to assess. HTTPS is required except for loopback HTTP lab targets.
 
 JWT Sentinel does not fetch `jku` or `x5u` URLs, crack secrets, or perform broad API discovery. Local JWKS files are read from disk; remote key retrieval is intentionally not automatic.
 
@@ -72,9 +69,6 @@ jwt-sentinel --file token.txt --issuer https://issuer.example --audience api://d
 # Save JSON and HTML
 jwt-sentinel --file token.txt --json report.json --html report.html
 
-# Run bounded GET-only probes against an authorized HTTPS endpoint
-jwt-sentinel --file token.txt --probe-url https://lab.example/api/me --confirm-authorized
-
 # Apply presentation-only severity overrides
 jwt-sentinel --file token.txt --severity-config severity.json --json report.json
 
@@ -116,7 +110,7 @@ Run the full local regression suite:
 python -m unittest discover -s tests -v
 ```
 
-The suite includes deterministic malformed-input mutation tests, duplicate JSON member cases, oversized and deeply nested input cases, HMAC/RSA/ECDSA/JWKS verification, claim policy checks, severity correlation, and a local loopback-only endpoint test. GitHub Actions runs the suite on Windows and Ubuntu with Python 3.10, 3.11 and 3.12.
+The suite includes deterministic malformed-input mutation tests, duplicate JSON member cases, oversized and deeply nested input cases, HMAC/RSA/ECDSA/JWKS verification, claim policy checks, severity correlation, desktop result-freshness checks and offline CLI checks. GitHub Actions runs the suite on Windows and Ubuntu with Python 3.10, 3.11 and 3.12.
 
 ## Standalone executables
 
@@ -128,14 +122,13 @@ pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
 pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
 ```
 
-The output is placed in `dist/`. The GitHub Actions build workflow creates CLI and GUI executables for Windows and Linux, runs a CLI smoke check, and generates SHA-256 checksum manifests. Pushing a `v*` tag triggers the release workflow. A stable release should only be created after the CI matrix and build workflow succeed.
+The output is placed in `dist/`. The GitHub Actions build workflow creates CLI and GUI executables for Windows and Linux, runs CLI and GUI executable smoke checks, and generates SHA-256 checksum manifests. Pushing a `v*` tag triggers the release workflow. Stable publication additionally requires native desktop usability verification and independent review. The offline edition never sends tokens or makes endpoint requests.
 
 ## Security and privacy
 
 - JWT parsing and local JWKS analysis run locally.
 - No telemetry or token upload is implemented.
 - Treat JWTs, HMAC secrets, private keys, decoded claims and reports as sensitive.
-- The endpoint feature sends the supplied bearer token to the exact configured URL after explicit acknowledgement.
 - Never trust decoded claims without signature and policy validation.
 - Findings that depend on server behavior require manual confirmation.
 
@@ -157,7 +150,7 @@ See [SECURITY.md](SECURITY.md) for responsible reporting and scope.
 - [x] M04 — Algorithm and key security indicators
 - [x] M05 — Local JWKS inspection and verification
 - [x] M06 — Parsing, cryptographic and claim-policy regression coverage
-- [x] M07 — Bounded opt-in endpoint verifier probes
+- [x] M07 — Offline-only release scope (remote endpoint testing excluded)
 - [x] M08 — Finding correlation and configurable severity presentation
 - [x] M09 — HTML reporting and expanded desktop GUI
 - [x] M10 — Deterministic malformed-input fuzz/regression suite

@@ -7,6 +7,16 @@ from .report import write_html
 from .correlation import correlate_report
 from . import __version__
 
+def _read_file(path):
+    with open(path, "rb") as stream:
+        raw=stream.read(1_048_577)
+    if len(raw)>1_048_576:
+        raise JWTError("Input file exceeds 1 MiB")
+    return raw
+
+def _read_json(path):
+    return json.loads(_read_file(path).decode("utf-8"))
+
 def main(argv=None):
     p=argparse.ArgumentParser(prog="jwt-sentinel",description="JWT Sentinel — defensive JWT security analyzer")
     p.add_argument("--version",action="version",version=f"%(prog)s {__version__}")
@@ -19,37 +29,29 @@ def main(argv=None):
     p.add_argument("--issuer",help="Expected issuer for explicit claim-policy validation")
     p.add_argument("--audience",help="Expected audience for explicit claim-policy validation")
     p.add_argument("--leeway",type=int,default=0,help="Claim clock leeway in seconds (0–3600)")
-    p.add_argument("--probe-url",help="Send baseline and bearer GET requests to this exact authorized endpoint")
-    p.add_argument("--confirm-authorized",action="store_true",help="Required acknowledgement before sending a JWT to --probe-url")
-    p.add_argument("--timeout",type=float,default=8.0,help="Probe timeout (1–15 seconds)")
     p.add_argument("--severity-config",help="JSON file mapping finding codes to presentation severities")
     p.add_argument("--show-token",action="store_true",help="Include decoded token data in output")
     a=p.parse_args(argv)
     try:
         if a.jwks and not a.file and not a.token:
-            data=json.loads(Path(a.jwks).read_text(encoding="utf-8"))
+            data=_read_json(a.jwks)
             findings=inspect_jwks(data)
             report={"type":"jwks","findings":[vars(x) for x in findings]}
         else:
-            token=Path(a.file).read_text(encoding="utf-8").strip() if a.file else a.token
-            if not token: token=sys.stdin.read().strip()
+            token=_read_file(a.file).decode("utf-8") if a.file else a.token
+            if not token: token=sys.stdin.read(1_048_577)
             result=parse_token(token)
-            if a.key_file: verify_with_error(result,Path(a.key_file).read_bytes())
+            if a.key_file: verify_with_error(result,_read_file(a.key_file))
             if a.jwks:
                 from .jwk import verify_with_jwks
-                jwks_data=json.loads(Path(a.jwks).read_text(encoding="utf-8"))
+                jwks_data=_read_json(a.jwks)
                 verify_with_jwks(result,jwks_data)
             result.findings.extend(audit_claim_policy(result,a.issuer,a.audience,a.leeway))
             report=result.to_dict()
             if a.show_token: report["signing_input"]=result.signing_input
-            if a.probe_url:
-                if not a.confirm_authorized:
-                    raise JWTError("Refusing network probe: supply --confirm-authorized only for an endpoint you own or are authorized to test")
-                from .active import compare_endpoint
-                report["authorized_endpoint_comparison"]=compare_endpoint(a.probe_url,token,a.timeout)
         overrides={}
         if a.severity_config:
-            overrides=json.loads(Path(a.severity_config).read_text(encoding="utf-8"))
+            overrides=_read_json(a.severity_config)
             if not isinstance(overrides,dict): raise JWTError("Severity config must be a JSON object")
         report=correlate_report(report,overrides)
         rendered=json.dumps(report,indent=2,ensure_ascii=False)
@@ -57,7 +59,7 @@ def main(argv=None):
         if a.json_out: Path(a.json_out).write_text(rendered+"\n",encoding="utf-8")
         if a.html_out: write_html(report,a.html_out)
         return 0
-    except (JWTError,OSError,json.JSONDecodeError) as exc:
+    except (ValueError,OSError,UnicodeError,RecursionError,OverflowError) as exc:
         print(f"error: {exc}",file=sys.stderr); return 2
 
 if __name__=="__main__": raise SystemExit(main())

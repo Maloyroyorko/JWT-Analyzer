@@ -2,7 +2,7 @@ name: Build executables and publish release
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["main", "review/desktop-verification-hardening"]
     tags: ["v*"]
 permissions:
   contents: write
@@ -40,6 +40,22 @@ jobs:
             ./dist/jwt-sentinel --version
             ./dist/jwt-sentinel --help
           fi
+      - name: Smoke-test GUI executable (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $marker = Join-Path $env:RUNNER_TEMP 'jwt-sentinel-gui-ok.txt'
+          $p = Start-Process -FilePath .\dist\jwt-sentinel-gui.exe -ArgumentList @('--smoke-test', ('"' + $marker + '"')) -PassThru
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'GUI smoke timed out' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $marker)) { throw 'GUI smoke failed' }
+          if ((Get-Content $marker -Raw) -ne 'JWT Sentinel GUI smoke passed') { throw 'Unexpected GUI marker' }
+      - name: Smoke-test GUI executable (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          marker="$RUNNER_TEMP/jwt-sentinel-gui-ok.txt"
+          timeout 30s xvfb-run -a ./dist/jwt-sentinel-gui --smoke-test "$marker"
+          grep -Fx 'JWT Sentinel GUI smoke passed' "$marker"
       - name: Generate checksums
         run: python scripts/write_checksums.py ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
