@@ -4,9 +4,12 @@ from pathlib import Path
 from .core import parse_token, verify_with_error, inspect_jwks, JWTError
 from .policy import audit_claim_policy
 from .report import write_html
+from .correlation import correlate_report
+from . import __version__
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog="jwt-sentinel",description="JWT Sentinel — defensive JWT security analyzer")
+    p.add_argument("--version",action="version",version=f"%(prog)s {__version__}")
     p.add_argument("token",nargs="?",help="Compact JWT (avoid shell history for sensitive tokens)")
     p.add_argument("--file",help="Read a token from a file")
     p.add_argument("--key-file",help="PEM or HMAC key file for signature verification")
@@ -19,6 +22,7 @@ def main(argv=None):
     p.add_argument("--probe-url",help="Send baseline and bearer GET requests to this exact authorized endpoint")
     p.add_argument("--confirm-authorized",action="store_true",help="Required acknowledgement before sending a JWT to --probe-url")
     p.add_argument("--timeout",type=float,default=8.0,help="Probe timeout (1–15 seconds)")
+    p.add_argument("--severity-config",help="JSON file mapping finding codes to presentation severities")
     p.add_argument("--show-token",action="store_true",help="Include decoded token data in output")
     a=p.parse_args(argv)
     try:
@@ -43,6 +47,11 @@ def main(argv=None):
                     raise JWTError("Refusing network probe: supply --confirm-authorized only for an endpoint you own or are authorized to test")
                 from .active import compare_endpoint
                 report["authorized_endpoint_comparison"]=compare_endpoint(a.probe_url,token,a.timeout)
+        overrides={}
+        if a.severity_config:
+            overrides=json.loads(Path(a.severity_config).read_text(encoding="utf-8"))
+            if not isinstance(overrides,dict): raise JWTError("Severity config must be a JSON object")
+        report=correlate_report(report,overrides)
         rendered=json.dumps(report,indent=2,ensure_ascii=False)
         print(rendered)
         if a.json_out: Path(a.json_out).write_text(rendered+"\n",encoding="utf-8")

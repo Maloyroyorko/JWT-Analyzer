@@ -39,6 +39,8 @@ def _public_key(jwk: dict[str, Any]):
     raise JWTError(f"Unsupported JWK key type: {kty!r}")
 
 def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
+    if not isinstance(document,dict):
+        raise JWTError("JWKS document must be a JSON object")
     keys = document.get("keys")
     if not isinstance(keys, list):
         raise JWTError("JWKS must contain a keys array")
@@ -66,7 +68,10 @@ def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
         raise JWTError("Symmetric JWK cannot verify an asymmetric JWT algorithm")
     if item.get("kty") != "oct" and result.header.get("alg", "").startswith("HS"):
         raise JWTError("Asymmetric JWK cannot verify an HMAC JWT algorithm")
-    verify_signature(result, key)
+    try:
+        verify_signature(result, key)
+    except Exception as exc:
+        raise JWTError(f"JWKS signature verification failed: {exc}") from exc
     result.findings.append(Finding("JWT-JWKS-KEY-MATCH","info","Signature verified with selected JWKS key",
         f"The JWT signature verified using the unique local JWKS key with kid {kid!r}.", "confirmed"))
     return kid

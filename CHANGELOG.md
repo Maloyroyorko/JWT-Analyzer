@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.2.0 — Development update
+## 0.3.0 — Development milestone
 
-- Added explicit issuer and audience policy checks.
-- Added opt-in two-request authorized endpoint response comparison.
-- Added escaped HTML report generation.
-- Added local JWK/JWKS key selection and signature verification.
-- Added stricter parser and JOSE header regression tests.
-- Improved key-type, RSA-size and ECDSA-curve verification constraints.
-- Added automated cross-platform executable build and tag-based release workflow.
+- Added finding correlation and validated severity overrides.
+- Added deterministic malformed-input mutation and boundary regression tests.
+- Added strict JSON constant handling, parser recursion handling and a 1 MiB input bound.
+- Added future `iat` detection and finite NumericDate validation.
+- Expanded the desktop GUI with issuer/audience checks, local JWKS verification and HTML export.
+- Added the `python -m jwt_sentinel` entry point.
+- Reworked documentation and HTML report finding collection.
+- Added build smoke checks and SHA-256 manifests to the cross-platform executable workflow.
 
-This is a development milestone, not a stable or independently security-certified release.
+This is an active development milestone, not an independently security-certified stable release.

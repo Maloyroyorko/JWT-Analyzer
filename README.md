@@ -1,88 +1,126 @@
 # JWT Sentinel
 
-**Advanced JWT Security Analyzer** by **Maloy Roy Orko — Web Security Insights**.
+**Advanced JWT Security Analyzer**  
+Created by **Maloy Roy Orko — Web Security Insights**
 
-JWT Sentinel is a local-first desktop and command-line utility for decoding JWTs, reviewing JOSE headers and claims, verifying signatures against explicitly supplied keys, and inspecting local JWKS documents.
+JWT Sentinel is a local-first Python CLI and desktop application for inspecting compact JWTs, checking JOSE headers and claims, verifying signatures against explicitly supplied keys, reviewing local JWKS files, and performing bounded GET-only checks against endpoints you are authorized to test.
 
-> **Project status:** early development (0.2.0). This is a useful initial analyzer, not a complete application penetration-testing framework. Findings are evidence-based indicators unless explicitly marked as cryptographically confirmed.
+> **Version:** 0.3.0 · **Status:** active development. This is a security-assessment utility, not a complete replacement for application-specific authorization testing or a production JWT verifier.
 
-## Features
+## Capabilities
 
-- Strict compact-JWT structure and JSON parsing.
-- JOSE header review: `alg`, `kid`, `jku`, `x5u`, embedded `jwk`.
-- Claim review: `exp`, `nbf`, `iat`, `iss`, `aud` and basic type checks.
-- Explicit-key signature verification for HMAC, RSA PKCS#1 v1.5, RSA-PSS, ECDSA and EdDSA when supported by the installed `cryptography` backend.
-- Local JWKS review for malformed entries, duplicate `kid`, symmetric key exposure indicators and undersized RSA moduli.
-- Deterministic local JWKS key selection and signature verification for RSA, EC, OKP and HMAC keys (with strict `kid`, `alg`, `use` and `key_ops` checks).
-- JSON and escaped HTML reports, CLI and Tkinter desktop interface.
-- Caller-supplied issuer/audience policy checks with configurable clock leeway.
-- Opt-in authorized endpoint comparison: at most four GET requests (no token, supplied token, tampered signature, and `alg=none`) (no token, then bearer token), redirects disabled, response bodies omitted from reports.
-- Windows and Linux build workflows, unit tests and GitHub Actions.
+- Strict compact-JWT parsing, duplicate JSON member rejection, canonical base64url checks, non-finite NumericDate checks, and a 1 MiB input limit.
+- JOSE header and claim indicators: `alg`, `kid`, `jku`, `x5u`, embedded JWK, `crit`, `b64`, `exp`, `nbf`, `iat`, `iss`, and `aud`.
+- Explicit-key signature verification: HS256/384/512, RS256/384/512, PS256/384/512, ES256/384/512, and EdDSA (depending on key type and cryptography backend).
+- Local JWKS inspection and deterministic key selection by unique `kid`, with `alg`, `use`, and `key_ops` checks. RSA, EC, OKP and octet JWKs are supported for local verification.
+- Caller-supplied issuer and audience policy checks, plus clock leeway.
+- Opt-in endpoint checks: no-token baseline, supplied token, tampered-signature token, and `alg=none` token. At most four GET requests; no redirects followed; response bodies are fingerprinted and discarded.
+- Finding correlation and operator-defined severity overrides (presentation only; no finding is hidden).
+- JSON and escaped HTML reports.
+- Tkinter desktop GUI with token loading, PEM/HMAC verification, local JWKS verification, issuer/audience checks and JSON/HTML export.
+- Deterministic malformed-input regression and mutation tests.
+- Windows/Linux GitHub Actions test and executable-build workflows.
 
-## What it does not claim
+## Important interpretation limits
 
-A token decoder cannot prove that a remote application accepts `alg=none`, is vulnerable to algorithm confusion, ignores expiration, trusts attacker-controlled JWKS URLs, or is susceptible to SSRF. Those require testing the actual verifier and its trust configuration. JWT Sentinel labels token-side observations as indicators and does not turn them into confirmed server vulnerabilities.
+A decoded JWT is untrusted input until its signature and application-specific claim policy are verified. A token-side indicator does not prove that a remote service is vulnerable.
 
-The tool does **not** perform remote JWKS URL fetching, automatic secret cracking, exploit payload delivery, or broad endpoint scanning. Its opt-in endpoint comparison sends only two GET requests to the exact supplied URL, does not follow redirects, and does not retain response bodies. A response difference is not proof of a vulnerability. This avoids unsafe network behavior and keeps analysis reproducible and local.
+The endpoint check is deliberately narrow. It sends up to four GET requests to the exact URL supplied by the operator. It does not follow redirects, crawl routes, change HTTP methods, or execute exploit payloads. A 2xx response is only an indicator and must be manually reviewed against endpoint semantics. Only use it on systems you own or have explicit permission to assess. HTTPS is required except for loopback HTTP lab targets.
+
+JWT Sentinel does not fetch `jku` or `x5u` URLs, crack secrets, or perform broad API discovery. Local JWKS files are read from disk; remote key retrieval is intentionally not automatic.
 
 ## Requirements
 
 - Python 3.10+
-- Optional: `cryptography` for signature verification
-- Tkinter (usually included with standard Python distributions) for the desktop UI
+- `cryptography` for cryptographic signature verification and JWK conversion
+- Tkinter for the desktop GUI (availability depends on your Python distribution)
 
-## Install from source
+## Install
 
 ```bash
 git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
 cd JWT-Analyzer
 python -m venv .venv
-# Linux / Kali
+# Kali/Linux
 source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# Windows PowerShell
+# .venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[crypto]"
 ```
 
-## CLI usage
+## CLI
 
-Avoid placing live bearer tokens directly in shell commands because command history and process listings may expose them. Prefer a file or standard input.
+Prefer `--file` or standard input for live tokens. Putting a bearer token directly in a shell command can expose it through shell history or process listings.
 
 ```bash
+# Decode and inspect
 jwt-sentinel --file token.txt
+
+# Verify with a PEM public/private key or HMAC key file
 jwt-sentinel --file token.txt --key-file verification-key.pem
+
+# Verify against a local JWKS using the token's unique kid
+jwt-sentinel --file token.txt --jwks jwks.json
+
+# Inspect a JWKS without a token
+jwt-sentinel --jwks jwks.json
+
+# Apply explicit issuer/audience policy and clock leeway
+jwt-sentinel --file token.txt --issuer https://issuer.example --audience api://demo --leeway 30
+
+# Save JSON and HTML
 jwt-sentinel --file token.txt --json report.json --html report.html
-jwt-sentinel --file token.txt --issuer https://issuer.example --audience api://demo
-# Sends exactly two GET requests; use only on an endpoint you are authorized to test:
+
+# Run bounded GET-only probes against an authorized HTTPS endpoint
 jwt-sentinel --file token.txt --probe-url https://lab.example/api/me --confirm-authorized
-jwt-sentinel --jwks jwks.json  # inspect local key set
-jwt-sentinel --file token.txt --jwks jwks.json  # select by kid and verify signature
+
+# Apply presentation-only severity overrides
+jwt-sentinel --file token.txt --severity-config severity.json --json report.json
+
+# Read from stdin
 cat token.txt | jwt-sentinel
-```
 
-You can also run without installing the console entry point:
-
-```bash
+# Equivalent module entry point
 python -m jwt_sentinel --file token.txt
 ```
 
+Severity configuration example:
+
+```json
+{
+  "JWT-ALG-NONE": "high",
+  "JWT-EXP-MISSING": "low"
+}
+```
+
+Allowed values: `info`, `low`, `medium`, `high`, `critical`. Overrides are included with the original severity in the report. They do not alter verification state or confidence.
+
 ## Desktop GUI
+
+Launch:
 
 ```bash
 jwt-sentinel-gui
-```
-
-Or:
-
-```bash
+# or
 python sentinel_gui.py
 ```
 
-The GUI supports token analysis, loading a token file, verifying with a locally selected key file, and saving a JSON report.
+The GUI supports token analysis, loading a token file, issuer/audience checks, explicit PEM/HMAC verification, local JWKS verification, and JSON/HTML report export.
 
-## Build standalone executables
+## Tests
 
-Build on the target operating system (Windows builds should run on Windows; Linux builds should run on Linux):
+Run the full local regression suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The suite includes deterministic malformed-input mutation tests, duplicate JSON member cases, oversized and deeply nested input cases, HMAC/RSA/ECDSA/JWKS verification, claim policy checks, severity correlation, and a local loopback-only endpoint test. GitHub Actions runs the suite on Windows and Ubuntu with Python 3.10, 3.11 and 3.12.
+
+## Standalone executables
+
+Build on the target operating system:
 
 ```bash
 python -m pip install -e ".[crypto]" pyinstaller
@@ -90,50 +128,47 @@ pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
 pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
 ```
 
-Artifacts are created under `dist/`. GitHub Actions has a Windows/Linux matrix workflow. Run it manually from **Actions → Build executables → Run workflow**, or push a version tag (for example `v0.1.0`). Workflow artifacts are downloadable from the run; a tagged build is not automatically a GitHub Release.
-
-## Tests
-
-```bash
-python -m unittest discover -s tests -v
-```
+The output is placed in `dist/`. The GitHub Actions build workflow creates CLI and GUI executables for Windows and Linux, runs a CLI smoke check, and generates SHA-256 checksum manifests. Pushing a `v*` tag triggers the release workflow. A stable release should only be created after the CI matrix and build workflow succeed.
 
 ## Security and privacy
 
-- Token parsing is performed locally.
+- JWT parsing and local JWKS analysis run locally.
 - No telemetry or token upload is implemented.
-- Treat tokens and signing keys as secrets; reports may contain sensitive claims.
-- Use only keys you are authorized to use.
-- Do not interpret an unverified JWT payload as trusted identity or authorization data.
-- Verify issuer, audience, expiry, token type, algorithm allowlists and key provenance in the application being assessed.
+- Treat JWTs, HMAC secrets, private keys, decoded claims and reports as sensitive.
+- The endpoint feature sends the supplied bearer token to the exact configured URL after explicit acknowledgement.
+- Never trust decoded claims without signature and policy validation.
+- Findings that depend on server behavior require manual confirmation.
 
-## Standards
+See [SECURITY.md](SECURITY.md) for responsible reporting and scope.
+
+## Standards references
 
 - [RFC 7519 — JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519)
 - [RFC 8725 — JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725)
 - [RFC 7517 — JSON Web Key](https://www.rfc-editor.org/rfc/rfc7517)
+- [RFC 7797 — JWS Unencoded Payload Option](https://www.rfc-editor.org/rfc/rfc7797)
 - [RFC 9068 — JWT Profile for OAuth 2.0 Access Tokens](https://www.rfc-editor.org/rfc/rfc9068)
 
-## Roadmap
+## Development milestones
 
 - [x] M01 — Compact JWT parser and decoder
 - [x] M02 — JOSE header and claims analysis
-- [x] M03 — Explicit-key signature verification foundation
+- [x] M03 — Explicit-key signature verification
 - [x] M04 — Algorithm and key security indicators
-- [x] M05 — Local JWKS inspection
-- [x] M06 — Expanded parsing, claim-policy and HMAC regression coverage
-- [x] M07 — Opt-in two-request authorized endpoint comparison (not a full verifier test suite)
-- [ ] M08 — Finding correlation and configurable severity
-- [x] M09 — HTML report (GUI remains basic)
-- [ ] M10 — Fuzzing and security regression suite
-- [x] M11 — Initial documentation and installation
+- [x] M05 — Local JWKS inspection and verification
+- [x] M06 — Parsing, cryptographic and claim-policy regression coverage
+- [x] M07 — Bounded opt-in endpoint verifier probes
+- [x] M08 — Finding correlation and configurable severity presentation
+- [x] M09 — HTML reporting and expanded desktop GUI
+- [x] M10 — Deterministic malformed-input fuzz/regression suite
+- [x] M11 — Documentation and installation instructions
 - [x] M12 — Cross-platform executable build workflow
 
-Milestone checkboxes describe code/workflow presence, not independent security certification or a completed stable release.
+Milestone completion means the described code and tests are present. It is not a claim of independent security certification or universal vulnerability detection.
 
 ## Credits
 
-**Created by Maloy Roy Orko**  
+**Maloy Roy Orko**  
 **Web Security Insights**  
 https://www.websecurityinsights.my.id/
 
@@ -141,4 +176,4 @@ Repository: https://github.com/Maloyroyorko/JWT-Analyzer
 
 ## License
 
-This project retains the repository's existing **CC0 1.0 Universal** license.
+CC0 1.0 Universal. See [LICENSE](LICENSE).

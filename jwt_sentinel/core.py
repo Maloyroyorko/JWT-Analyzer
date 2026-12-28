@@ -1,6 +1,6 @@
 """JWT parsing, cryptographic verification, and defensive claim analysis."""
 from __future__ import annotations
-import base64, json, time
+import base64, json, time, math
 from dataclasses import dataclass, asdict
 from typing import Any
 
@@ -32,11 +32,14 @@ def _unique_object(pairs):
 def b64url_encode(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
+def _reject_constant(value: str):
+    raise JWTError(f"Non-standard JSON numeric constant: {value}")
+
 def _json_segment(segment: str, label: str) -> dict[str, Any]:
     try:
-        obj = json.loads(b64url_decode(segment), object_pairs_hook=_unique_object)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise JWTError(f"{label} is not valid JSON") from exc
+        obj = json.loads(b64url_decode(segment), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:
+        raise JWTError(f"{label} is not valid JSON or exceeds parser limits") from exc
     if not isinstance(obj, dict):
         raise JWTError(f"{label} must be a JSON object")
     return obj
@@ -65,6 +68,10 @@ class Analysis:
                 "findings":[asdict(x) for x in self.findings]}
 
 def parse_token(token: str) -> Analysis:
+    if not isinstance(token, str):
+        raise JWTError("JWT input must be text")
+    if len(token) > 1_048_576:
+        raise JWTError("JWT exceeds the 1 MiB input limit")
     token = token.strip()
     parts = token.split(".")
     if len(parts) != 3:
@@ -96,14 +103,16 @@ def parse_token(token: str) -> Analysis:
         findings.append(Finding("JWT-KID-TYPE","low","Unusual kid type","The key identifier is not a string or integer."))
     now = int(time.time())
     for claim in ("exp","nbf","iat"):
-        if claim in claims and (isinstance(claims[claim], bool) or not isinstance(claims[claim], (int,float))):
+        if claim in claims and (isinstance(claims[claim], bool) or not isinstance(claims[claim], (int,float)) or not math.isfinite(claims[claim])):
             findings.append(Finding("JWT-CLAIM-TYPE","medium",f"Invalid {claim} claim type",f"{claim} should be a NumericDate number."))
     if "exp" not in claims:
         findings.append(Finding("JWT-EXP-MISSING","medium","Expiration claim absent","No exp claim is present. Whether this is unsafe depends on the token profile and server policy."))
     elif isinstance(claims["exp"], (int,float)) and claims["exp"] < now:
         findings.append(Finding("JWT-EXPIRED","low","Token is expired","The exp claim is earlier than the current system time."))
-    if isinstance(claims.get("nbf"), (int,float)) and claims["nbf"] > now:
+    if isinstance(claims.get("nbf"), (int,float)) and not isinstance(claims.get("nbf"),bool) and math.isfinite(claims["nbf"]) and claims["nbf"] > now:
         findings.append(Finding("JWT-NOT-YET-VALID","low","Token is not yet valid","The nbf claim is in the future."))
+    if isinstance(claims.get("iat"), (int,float)) and not isinstance(claims.get("iat"),bool) and math.isfinite(claims["iat"]) and claims["iat"] > now:
+        findings.append(Finding("JWT-IAT-FUTURE","low","Issued-at claim is in the future","The iat claim is later than the current system time."))
     if "iss" not in claims:
         findings.append(Finding("JWT-ISS-MISSING","low","Issuer claim absent","No iss claim is present; issuer validation may be required by the application profile."))
     if "aud" not in claims:
@@ -177,6 +186,8 @@ def verify_with_error(result: Analysis, key: str | bytes) -> bool:
         return False
 
 def inspect_jwks(data: dict[str,Any]) -> list[Finding]:
+    if not isinstance(data,dict):
+        return [Finding("JWKS-INVALID","high","Invalid JWKS document","Expected a JSON object containing a top-level keys array.")]
     findings=[]; keys=data.get("keys")
     if not isinstance(keys,list): return [Finding("JWKS-INVALID","high","Invalid JWKS document","Expected a top-level keys array.")]
     seen=set()

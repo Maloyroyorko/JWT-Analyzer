@@ -112,4 +112,8 @@ class ExpandedTests(unittest.TestCase):
         result=parse_token(token)
         self.assertTrue(verify_signature(result,b"tiny"))
         self.assertTrue(any(f.code=="JWT-HMAC-KEY-WEAK" for f in result.findings))
+    def test_jwks_bad_signature_is_reported_as_jwt_error(self):
+        token=signed_hs256({"sub":"demo"},b"correct-key","key-1")
+        doc={"keys":[{"kty":"oct","kid":"key-1","alg":"HS256","use":"sig","key_ops":["verify"],"k":enc_bytes(b"wrong-key")}]}
+        with self.assertRaises(JWTError): verify_with_jwks(parse_token(token),doc)
 if __name__=="__main__": unittest.main()

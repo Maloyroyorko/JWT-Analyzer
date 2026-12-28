@@ -8,6 +8,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -20,9 +21,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[crypto]" pyinstaller
-      - run: pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
-      - run: pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[crypto,dev]"
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Build CLI executable
+        run: pyinstaller --clean --onefile --name jwt-sentinel sentinel_cli.py
+      - name: Build desktop executable
+        run: pyinstaller --clean --onefile --windowed --name jwt-sentinel-gui sentinel_gui.py
+      - name: Smoke-test CLI executable
+        shell: bash
+        run: |
+          if [ "${{ matrix.name }}" = "windows" ]; then
+            ./dist/jwt-sentinel.exe --version
+            ./dist/jwt-sentinel.exe --help
+          else
+            ./dist/jwt-sentinel --version
+            ./dist/jwt-sentinel --help
+          fi
+      - name: Generate checksums
+        run: python scripts/write_checksums.py ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
         with:
           name: jwt-sentinel-${{ matrix.name }}
