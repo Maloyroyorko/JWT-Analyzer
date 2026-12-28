@@ -2,28 +2,28 @@
 
 **Offline JWT security analysis, signature verification and local JWKS auditing**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-blue)](https://github.com/Maloyroyorko/JWT-Analyzer/releases/tag/v1.0.0-rc.1)
-[![Tests](https://img.shields.io/badge/CI-6%2F6%20passed-brightgreen)](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379565145)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-blue)](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.1)
+[![Tests](https://img.shields.io/badge/CI-6%2F6%20passed-brightgreen)](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52379565145)
 [![License](https://img.shields.io/badge/license-CC0%201.0-lightgrey)](LICENSE)
 
 Created by **Maloy Roy Orko — [Web Security Insights](https://www.websecurityinsights.my.id/)**.
 
 JWT Sentinel is an offline Python CLI and desktop application for inspecting compact JSON Web Tokens (JWTs), analyzing JOSE headers and claims, verifying signatures against explicitly supplied trusted keys, inspecting local JSON Web Key Sets (JWKS), and exporting diagnostic reports. It is designed for application developers, security engineers, students, and authorized security reviewers who need local token analysis without transmitting credentials.
 
-> **Current release: v1.0.0 RC1 (`1.0.0rc1`).** Published Windows and Linux executables passed automated build, regression, and startup/analysis smoke checks. Native human usability review and independent security review are yet to be completed. This is a release candidate, not a production authentication middleware or a guarantee of security.
+> **Current release:** v1.0.0 RC1 (`1.0.0rc1`) — Windows and Linux executables available.
 
 ## 📥 Downloads
 
-**[Official release page](https://github.com/Maloyroyorko/JWT-Analyzer/releases/tag/v1.0.0-rc.1)**
+**[Official release page](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.1)**
 
 | Operating system | Application | Download |
 | --- | --- | --- |
-| Windows | Desktop GUI | [jwt-sentinel-gui.exe](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel-gui.exe) |
-| Windows | Command-line interface | [jwt-sentinel.exe](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel.exe) |
-| Windows | SHA-256 manifest | [SHA256SUMS-windows.txt](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/SHA256SUMS-windows.txt) |
-| Linux | Desktop GUI | [jwt-sentinel-gui](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel-gui) |
-| Linux | Command-line interface | [jwt-sentinel](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/jwt-sentinel) |
-| Linux | SHA-256 manifest | [SHA256SUMS-linux.txt](https://github.com/Maloyroyorko/JWT-Analyzer/releases/download/v1.0.0-rc.1/SHA256SUMS-linux.txt) |
+| Windows | Desktop GUI | [jwt-sentinel-gui.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/jwt-sentinel-gui.exe) |
+| Windows | Command-line interface | [jwt-sentinel.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/jwt-sentinel.exe) |
+| Windows | SHA-256 manifest | [SHA256SUMS-windows.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/SHA256SUMS-windows.txt) |
+| Linux | Desktop GUI | [jwt-sentinel-gui](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/jwt-sentinel-gui) |
+| Linux | Command-line interface | [jwt-sentinel](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/jwt-sentinel) |
+| Linux | SHA-256 manifest | [SHA256SUMS-linux.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.1/SHA256SUMS-linux.txt) |
 
 Standalone binaries do not require a separate Python installation. Use the executable built for your platform; Linux builds were produced on Ubuntu CI and have not been manually verified on every distribution. The GUI requires a working desktop session.
 
@@ -154,8 +154,8 @@ Requirements: Python 3.10 or newer, Git, and Tkinter for the GUI. Install the `c
 ```bash
 sudo apt update
 sudo apt install -y git python3 python3-venv python3-tk
-git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
-cd JWT-Analyzer
+git clone https://github.com/Maloyroyorko/JWT-Sentinel.git
+cd JWT-Sentinel
 git checkout v1.0.0-rc.1
 python3 -m venv .venv
 source .venv/bin/activate
@@ -170,8 +170,8 @@ jwt-sentinel-gui
 Install Python 3.10+ with Tkinter from [python.org](https://www.python.org/downloads/) and install Git before running these commands.
 
 ```powershell
-git clone https://github.com/Maloyroyorko/JWT-Analyzer.git
-cd JWT-Analyzer
+git clone https://github.com/Maloyroyorko/JWT-Sentinel.git
+cd JWT-Sentinel
 git checkout v1.0.0-rc.1
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
@@ -200,7 +200,7 @@ python -m unittest discover -s tests -v
 | Human Windows GUI usability review | Pending |
 | Independent security review | Pending |
 
-Evidence: [CI tests](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379565145) · [Build and release workflow](https://github.com/Maloyroyorko/JWT-Analyzer/actions/runs/52379564850) · [Stable release sign-off checklist](https://github.com/Maloyroyorko/JWT-Analyzer/issues/2).
+Evidence: [CI tests](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52379565145) · [Build and release workflow](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52379564850) · [Stable release sign-off checklist](https://github.com/Maloyroyorko/JWT-Sentinel/issues/2).
 
 The suite covers strict parsing, deterministic malformed-input mutation, oversized and deeply nested inputs, cryptographic verification, local JWKS handling, claim policy, finding correlation, escaped report output, GUI result freshness and offline CLI operation.
 
@@ -248,15 +248,13 @@ Binaries are written to `dist/`. GitHub Actions provides cross-platform regressi
 - [x] M11 — Documentation and installation instructions
 - [x] M12 — Cross-platform executable build workflow
 
-Milestone completion means the described code and tests are present. It is not a claim of independent security certification or universal vulnerability detection.
-
 ## 👤 Credits
 
 **Maloy Roy Orko**  
 **Web Security Insights**  
 https://www.websecurityinsights.my.id/
 
-Repository: https://github.com/Maloyroyorko/JWT-Analyzer
+Repository: https://github.com/Maloyroyorko/JWT-Sentinel
 
 ## 📄 License
 
