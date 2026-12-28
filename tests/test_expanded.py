@@ -107,4 +107,9 @@ class ExpandedTests(unittest.TestCase):
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
 
+    def test_short_hmac_key_is_reported(self):
+        token=signed_hs256({"sub":"weak-key"},b"tiny")
+        result=parse_token(token)
+        self.assertTrue(verify_signature(result,b"tiny"))
+        self.assertTrue(any(f.code=="JWT-HMAC-KEY-WEAK" for f in result.findings))
 if __name__=="__main__": unittest.main()

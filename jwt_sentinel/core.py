@@ -129,6 +129,10 @@ def verify_signature(result: Analysis, key: str | bytes) -> bool:
     if alg.startswith("HS"):
         digest = {"HS256":hashes.SHA256,"HS384":hashes.SHA384,"HS512":hashes.SHA512}.get(alg)
         if not digest: raise JWTError(f"Unsupported algorithm: {alg}")
+        minimum = {"HS256":32,"HS384":48,"HS512":64}[alg]
+        if len(key_bytes) < minimum:
+            result.findings.append(Finding("JWT-HMAC-KEY-WEAK","high","HMAC signing key is shorter than the algorithm hash output",
+                f"{alg} requires at least {minimum} bytes of key material; supplied key is {len(key_bytes)} bytes.", "confirmed"))
         mac = hmac.HMAC(key_bytes,digest()); mac.update(data); mac.verify(result.signature)
     elif alg in ("RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512","EdDSA"):
         try:
