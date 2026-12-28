@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Local-first JWT security analyzer by Web Security Insights"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "CC0-1.0"}
+license = "CC0-1.0"
 authors = [{name = "Maloy Roy Orko"}]
 dependencies = []
 
