@@ -56,7 +56,12 @@ def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
         raise JWTError("Selected JWK does not permit verification")
     if item.get("alg") is not None and item.get("alg") != result.header.get("alg"):
         raise JWTError("JWK alg does not match the JWT alg")
-    key = _public_key(item)
+    try:
+        key = _public_key(item)
+    except JWTError:
+        raise
+    except (KeyError, ValueError, TypeError, OverflowError) as exc:
+        raise JWTError(f"Malformed selected JWK: {exc}") from exc
     if isinstance(key, bytes) and result.header.get("alg") not in ("HS256", "HS384", "HS512"):
         raise JWTError("Symmetric JWK cannot verify an asymmetric JWT algorithm")
     if not isinstance(key, bytes) and result.header.get("alg", "").startswith("HS"):

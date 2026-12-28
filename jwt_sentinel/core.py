@@ -180,10 +180,17 @@ def inspect_jwks(data: dict[str,Any]) -> list[Finding]:
         if not isinstance(item,dict):
             findings.append(Finding("JWKS-KEY-INVALID","medium","Malformed JWKS key","A key entry is not an object.")); continue
         kid=item.get("kid")
-        if kid in seen: findings.append(Finding("JWKS-KID-DUPLICATE","medium","Duplicate JWKS kid",f"Duplicate kid value: {kid!r}."))
-        seen.add(kid)
+        if kid is not None and not isinstance(kid, str):
+            findings.append(Finding("JWKS-KID-TYPE","low","Invalid JWKS kid type","A JWK kid should be a string."))
+        elif isinstance(kid, str):
+            if kid in seen: findings.append(Finding("JWKS-KID-DUPLICATE","medium","Duplicate JWKS kid",f"Duplicate kid value: {kid!r}."))
+            seen.add(kid)
         if item.get("use") not in (None,"sig"): findings.append(Finding("JWKS-KEY-USE","low","Non-signature key in JWKS","A key marked for encryption appears in this set."))
-        if item.get("kty")=="oct": findings.append(Finding("JWKS-SYMMETRIC-KEY","medium","Symmetric key in JWKS","Ensure symmetric secret material is not exposed in a public JWKS endpoint."))
+        private_members = {"d","p","q","dp","dq","qi","oth"}
+        if private_members.intersection(item):
+            findings.append(Finding("JWKS-PRIVATE-MATERIAL","critical","Private key material exposed in JWKS","The JWK contains private key parameters and must never be published in a public JWKS endpoint."))
+        if item.get("kty")=="oct":
+            findings.append(Finding("JWKS-SYMMETRIC-KEY","critical","Symmetric key in JWKS","An octet key contains secret material; never publish it in a public JWKS endpoint."))
         if item.get("kty")=="RSA" and isinstance(item.get("n"),str):
             try:
                 bits=int.from_bytes(b64url_decode(item["n"]),"big").bit_length()

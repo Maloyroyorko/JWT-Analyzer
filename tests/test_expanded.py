@@ -5,15 +5,16 @@ from jwt_sentinel.active import compare_endpoint
 from jwt_sentinel.jwk import verify_with_jwks
 
 def enc(obj): return base64.urlsafe_b64encode(json.dumps(obj,separators=(",",":")).encode()).rstrip(b"=").decode()
+def enc_bytes(value): return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 def signed_hs256(claims, key, kid=None):
     header={"alg":"HS256","typ":"JWT"}
     if kid: header["kid"]=kid
     head=enc(header); body=enc(claims); msg=(head+"."+body).encode()
-    return head+"."+body+"."+base64.urlsafe_b64encode(hmac.new(key,msg,hashlib.sha256).digest()).rstrip(b"=").decode()
+    return head+"."+body+"."+enc_bytes(hmac.new(key,msg,hashlib.sha256).digest())
 
 class ExpandedTests(unittest.TestCase):
     def test_duplicate_json_keys_rejected(self):
-        raw=base64.urlsafe_b64encode(b'{"alg":"HS256","alg":"none"}').rstrip(b"=").decode()
+        raw=enc_bytes(b'{"alg":"HS256","alg":"none"}')
         with self.assertRaises(JWTError): parse_token(raw+"."+enc({"sub":"x"})+".c2ln")
     def test_critical_header_flagged(self):
         r=parse_token(enc({"alg":"HS256","crit":["exp"]})+"."+enc({"exp":int(time.time())+60})+".c2ln")
@@ -29,6 +30,10 @@ class ExpandedTests(unittest.TestCase):
         self.assertEqual(inspect_jwks({})[0].code,"JWKS-INVALID")
     def test_jwks_missing_kids_not_duplicate(self):
         self.assertFalse(any(x.code=="JWKS-KID-DUPLICATE" for x in inspect_jwks({"keys":[{"kty":"EC"},{"kty":"RSA"}]})))
+    def test_jwks_unhashable_kid_is_reported(self):
+        self.assertTrue(any(x.code=="JWKS-KID-TYPE" for x in inspect_jwks({"keys":[{"kid":[],"kty":"EC"}]})))
+    def test_jwks_private_material_detected(self):
+        self.assertTrue(any(x.code=="JWKS-PRIVATE-MATERIAL" for x in inspect_jwks({"keys":[{"kty":"RSA","d":"secret"}]})))
     def test_probe_rejects_file_scheme(self):
         with self.assertRaises(JWTError): compare_endpoint("file:///etc/passwd","abc")
     def test_probe_rejects_plain_http_external(self):
@@ -48,5 +53,4 @@ class ExpandedTests(unittest.TestCase):
     def test_jwks_requires_kid(self):
         token=signed_hs256({"sub":"demo"},b"secret")
         with self.assertRaises(JWTError): verify_with_jwks(parse_token(token),{"keys":[]})
-def enc_bytes(value): return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 if __name__=="__main__": unittest.main()
