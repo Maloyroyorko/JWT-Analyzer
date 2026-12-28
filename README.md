@@ -13,6 +13,7 @@ JWT Sentinel is a local-first desktop and command-line utility for decoding JWTs
 - Claim review: `exp`, `nbf`, `iat`, `iss`, `aud` and basic type checks.
 - Explicit-key signature verification for HMAC, RSA PKCS#1 v1.5, RSA-PSS, ECDSA and EdDSA when supported by the installed `cryptography` backend.
 - Local JWKS review for malformed entries, duplicate `kid`, symmetric key exposure indicators and undersized RSA moduli.
+- Deterministic local JWKS key selection and signature verification for RSA, EC, OKP and HMAC keys (with strict `kid`, `alg`, `use` and `key_ops` checks).
 - JSON and escaped HTML reports, CLI and Tkinter desktop interface.
 - Caller-supplied issuer/audience policy checks with configurable clock leeway.
 - Opt-in authorized endpoint comparison: exactly two GET requests (no token, then bearer token), redirects disabled, response bodies omitted from reports.
@@ -54,7 +55,8 @@ jwt-sentinel --file token.txt --json report.json --html report.html
 jwt-sentinel --file token.txt --issuer https://issuer.example --audience api://demo
 # Sends exactly two GET requests; use only on an endpoint you are authorized to test:
 jwt-sentinel --file token.txt --probe-url https://lab.example/api/me --confirm-authorized
-jwt-sentinel --jwks jwks.json
+jwt-sentinel --jwks jwks.json  # inspect local key set
+jwt-sentinel --file token.txt --jwks jwks.json  # select by kid and verify signature
 cat token.txt | jwt-sentinel
 ```
 

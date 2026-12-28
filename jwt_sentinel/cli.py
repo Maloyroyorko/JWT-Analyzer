@@ -22,7 +22,7 @@ def main(argv=None):
     p.add_argument("--show-token",action="store_true",help="Include decoded token data in output")
     a=p.parse_args(argv)
     try:
-        if a.jwks:
+        if a.jwks and not a.file and not a.token:
             data=json.loads(Path(a.jwks).read_text(encoding="utf-8"))
             findings=inspect_jwks(data)
             report={"type":"jwks","findings":[vars(x) for x in findings]}
@@ -31,6 +31,10 @@ def main(argv=None):
             if not token: token=sys.stdin.read().strip()
             result=parse_token(token)
             if a.key_file: verify_with_error(result,Path(a.key_file).read_bytes())
+            if a.jwks:
+                from .jwk import verify_with_jwks
+                jwks_data=json.loads(Path(a.jwks).read_text(encoding="utf-8"))
+                verify_with_jwks(result,jwks_data)
             result.findings.extend(audit_claim_policy(result,a.issuer,a.audience,a.leeway))
             report=result.to_dict()
             if a.show_token: report["signing_input"]=result.signing_input
