@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0rc3 — In-app verification workspace
+
+- Monochrome high-contrast desktop theme and clear-token control.
+- In-memory key generation, loading, and verification with no automatic key files.
+- Paste a trusted JWK, JWKS, asymmetric PEM public key or Base64url HMAC key.
+- JSON header and claims comparison, separate from cryptographic verification.
+- Signature metadata for supported algorithm families and metadata-only compact JWE inspection.
+
 ## 1.0.0rc2 — Desktop workspace
 
 - High-contrast, readable desktop interface with dedicated token summary, header, claims, findings and full report views.

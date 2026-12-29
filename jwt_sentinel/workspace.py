@@ -40,3 +40,45 @@ def parse_json_draft(text):
         raise ValueError("Expected a JSON object.")
     json.dumps(result, allow_nan=False)
     return result
+
+def json_matches(decoded, draft):
+    return json.dumps(decoded, sort_keys=True, ensure_ascii=True, allow_nan=False) == json.dumps(draft, sort_keys=True, ensure_ascii=True, allow_nan=False)
+
+def signature_metadata(result):
+    alg = result.header.get("alg")
+    family = "Unknown or unsupported algorithm"
+    expected = None
+    if isinstance(alg, str):
+        if alg in KEY_BYTES:
+            family, expected = "HMAC (symmetric MAC)", KEY_BYTES[alg]
+        elif alg in ("RS256", "RS384", "RS512"):
+            family = "RSA PKCS#1 v1.5 (asymmetric signature)"
+        elif alg in ("PS256", "PS384", "PS512"):
+            family = "RSA-PSS (asymmetric signature)"
+        elif alg in ("ES256", "ES384", "ES512"):
+            family, expected = "ECDSA (asymmetric signature)", {"ES256":64,"ES384":96,"ES512":132}[alg]
+        elif alg == "EdDSA":
+            family = "EdDSA (asymmetric signature)"
+        elif alg == "none":
+            family = "Unsecured token"
+    return {"format":"JWS compact", "declared_algorithm":alg, "algorithm_family":family,
+            "signature_bytes":len(result.signature), "expected_signature_bytes":expected,
+            "length_matches":None if expected is None else len(result.signature)==expected,
+            "verification":result.verification, "verified":result.verified,
+            "encrypted":False, "note":"Header declarations are untrusted. Verification requires a trusted key; signing is not encryption."}
+
+def encryption_metadata(token):
+    from .core import _json_segment, b64url_decode, JWTError
+    if len(token) > MAX_DOCUMENT:
+        raise JWTError("Token exceeds 1 MiB")
+    parts = token.strip().split(".")
+    if len(parts) != 5:
+        raise JWTError("Expected a five-part compact JWE")
+    header = _json_segment(parts[0], "JWE header")
+    if not isinstance(header.get("alg"), str) or not isinstance(header.get("enc"), str):
+        raise JWTError("JWE requires string alg and enc header parameters")
+    sizes = [len(b64url_decode(part)) if part else 0 for part in parts[1:]]
+    return {"format":"JWE compact", "protected_header":header, "declared_key_management":header["alg"],
+            "declared_content_encryption":header["enc"], "encrypted_key_bytes":sizes[0],
+            "iv_bytes":sizes[1], "ciphertext_bytes":sizes[2], "authentication_tag_bytes":sizes[3],
+            "verified":False, "decrypted":False, "note":"Metadata only. The protected header is unverified and claims are not decrypted."}

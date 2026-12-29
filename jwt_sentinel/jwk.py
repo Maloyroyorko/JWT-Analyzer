@@ -51,6 +51,17 @@ def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
     if len(matches) != 1:
         raise JWTError(f"Expected exactly one JWKS key for kid {kid!r}; found {len(matches)}")
     item = matches[0]
+    verify_with_jwk(result, item)
+    result.findings.append(Finding("JWT-JWKS-KEY-MATCH","info","Signature verified with selected JWKS key",
+        f"The JWT signature verified using the unique local JWKS key with kid {kid!r}.", "confirmed"))
+    return kid
+
+def verify_with_jwk(result: Analysis, item: dict[str, Any]) -> None:
+    """Verify with one explicitly selected local trusted JWK."""
+    if not isinstance(item, dict):
+        raise JWTError("JWK must be a JSON object")
+    if item.get("kid") is not None and result.header.get("kid") is not None and item["kid"] != result.header["kid"]:
+        raise JWTError("Explicit JWK kid does not match JWT kid")
     if item.get("use") not in (None, "sig"):
         raise JWTError("Selected JWK is not marked for signature use")
     key_ops = item.get("key_ops")
@@ -73,7 +84,4 @@ def verify_with_jwks(result: Analysis, document: dict[str, Any]) -> str:
     try:
         verify_signature(result, key)
     except Exception as exc:
-        raise JWTError(f"JWKS signature verification failed: {exc}") from exc
-    result.findings.append(Finding("JWT-JWKS-KEY-MATCH","info","Signature verified with selected JWKS key",
-        f"The JWT signature verified using the unique local JWKS key with kid {kid!r}.", "confirmed"))
-    return kid
+        raise JWTError(f"Signature verification failed: {exc}") from exc

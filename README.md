@@ -92,19 +92,23 @@ Supported signature algorithms include `HS256`, `HS384`, `HS512`, `RS256`, `RS38
 1. Launch the desktop executable and open the **Token analyzer** tab.
 2. Paste a synthetic JWT or load a local token text file.
 3. Optionally enter the expected issuer and audience.
-4. Analyze the token and explore the **Summary**, **Header**, **Claims**, **Findings**, and **Full report** tabs.
-5. To verify a signature, supply a local trusted PEM key, HMAC key file, or JWKS file through the relevant GUI action.
+4. Analyze the token and explore the **Summary**, **Header**, **Claims**, **Signature / JWE**, **Findings**, and **Full report** tabs.
+5. To verify a signature, use the **Keys & verification** tab to paste a trusted JWK, JWKS, PEM public key, or Base64url HMAC key. Existing key-file verification remains available.
 6. Export JSON or HTML if needed.
 
 Changing the token or claim-policy inputs invalidates previous analysis results. Reanalyze before exporting. Store your token, key files and reports securely.
 
 ### JSON editor
 
-Open the JSON editor tab to load a decoded header or claims document from your current analysis, edit a separate copy, validate and format it, and save the JSON file locally. Drafts do not modify the analyzed token or create a signed JWT.
+Open the JSON editor tab to load a decoded header or claims document from your current analysis, edit a separate copy, validate and format it, compare the document against the decoded header or claims, and optionally save a JSON file locally. A JSON match is separate from signature verification.
 
 ### New symmetric key
 
-Open the Symmetric keys tab, select HS256, HS384, or HS512, and generate a new randomized raw binary key file. The secret is not displayed in the interface or copied to the clipboard. Existing key files are not overwritten.
+Open **Keys & verification**, select HS256, HS384, or HS512, and generate a new random key inside the app. The key remains in app memory and is masked by default. No key file is created. Load a trusted existing Base64url key or clear the current key when finished. The app does not guarantee secure memory erasure.
+
+### Signature and encryption metadata
+
+The Signature / JWE tab reports declared algorithms, signature size and verification state for compact JWS tokens. For five-part compact JWE input, it inspects declared key-management and encryption algorithms and component sizes only. It does not decrypt or authenticate encrypted content. Signing and encryption are distinct operations.
 
 ## ⌨️ CLI usage
 
