@@ -2,28 +2,28 @@
 
 **Offline JWT security analysis, signature verification and local JWKS auditing**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.2-blue)](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.2)
-[![Tests](https://img.shields.io/badge/CI-6%2F6%20passed-brightgreen)](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52604885873)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.3-blue)](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.3)
+[![Tests](https://img.shields.io/badge/CI-6%2F6%20passed-brightgreen)](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52607077911)
 [![License](https://img.shields.io/badge/license-CC0%201.0-lightgrey)](LICENSE)
 
 Created by **Maloy Roy Orko — [Web Security Insights](https://www.websecurityinsights.my.id/)**.
 
 JWT Sentinel is an offline Python CLI and desktop application for inspecting compact JSON Web Tokens (JWTs), analyzing JOSE headers and claims, verifying signatures against explicitly supplied trusted keys, inspecting local JSON Web Key Sets (JWKS), and exporting diagnostic reports. It is designed for application developers, security engineers, students, and authorized security reviewers who need local token analysis without transmitting credentials.
 
-> **Current release:** v1.0.0 RC2 (`1.0.0rc2`) — Windows and Linux executables available.
+> **Current release:** v1.0.0 RC3 (`1.0.0rc3`) — Windows and Linux executables available.
 
 ## 📥 Downloads
 
-**[Official release page](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.2)**
+**[Official release page](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.3)**
 
 | Operating system | Application | Download |
 | --- | --- | --- |
-| Windows | Desktop GUI | [jwt-sentinel-gui.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/jwt-sentinel-gui.exe) |
-| Windows | Command-line interface | [jwt-sentinel.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/jwt-sentinel.exe) |
-| Windows | SHA-256 manifest | [SHA256SUMS-windows.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/SHA256SUMS-windows.txt) |
-| Linux | Desktop GUI | [jwt-sentinel-gui](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/jwt-sentinel-gui) |
-| Linux | Command-line interface | [jwt-sentinel](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/jwt-sentinel) |
-| Linux | SHA-256 manifest | [SHA256SUMS-linux.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.2/SHA256SUMS-linux.txt) |
+| Windows | Desktop GUI | [jwt-sentinel-gui.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/jwt-sentinel-gui.exe) |
+| Windows | Command-line interface | [jwt-sentinel.exe](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/jwt-sentinel.exe) |
+| Windows | SHA-256 manifest | [SHA256SUMS-windows.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/SHA256SUMS-windows.txt) |
+| Linux | Desktop GUI | [jwt-sentinel-gui](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/jwt-sentinel-gui) |
+| Linux | Command-line interface | [jwt-sentinel](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/jwt-sentinel) |
+| Linux | SHA-256 manifest | [SHA256SUMS-linux.txt](https://github.com/Maloyroyorko/JWT-Sentinel/releases/download/v1.0.0-rc.3/SHA256SUMS-linux.txt) |
 
 Standalone binaries do not require a separate Python installation. Use the executable built for your platform; Linux builds were produced on Ubuntu CI and have not been manually verified on every distribution. The GUI requires a working desktop session.
 
@@ -168,7 +168,7 @@ sudo apt update
 sudo apt install -y git python3 python3-venv python3-tk
 git clone https://github.com/Maloyroyorko/JWT-Sentinel.git
 cd JWT-Sentinel
-git checkout v1.0.0-rc.2
+git checkout v1.0.0-rc.3
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -184,7 +184,7 @@ Install Python 3.10+ with Tkinter from [python.org](https://www.python.org/downl
 ```powershell
 git clone https://github.com/Maloyroyorko/JWT-Sentinel.git
 cd JWT-Sentinel
-git checkout v1.0.0-rc.2
+git checkout v1.0.0-rc.3
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e ".[crypto]"
@@ -201,9 +201,9 @@ python -m pip install -e ".[crypto,dev]"
 python -m unittest discover -s tests -v
 ```
 
-| Verification | v1.0.0 RC2 result |
+| Verification | v1.0.0 RC3 result |
 | --- | --- |
-| Local regression tests | 42/42 passed |
+| Local regression tests | 46/46 passed |
 | CI matrix | 6/6 jobs passed (Windows and Ubuntu, Python 3.10, 3.11, 3.12) |
 | Standalone CLI builds | Windows and Linux passed |
 | Standalone GUI builds and automated smoke tests | Windows and Linux passed |
@@ -212,7 +212,7 @@ python -m unittest discover -s tests -v
 | Human Windows GUI usability review | Pending |
 | Independent security review | Pending |
 
-Evidence: [CI tests](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52604885873) · [Build and release workflow](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52604885943) · [Stable release sign-off checklist](https://github.com/Maloyroyorko/JWT-Sentinel/issues/2).
+Evidence: [CI tests](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52607077911) · [Build and release workflow](https://github.com/Maloyroyorko/JWT-Sentinel/actions/runs/52607077823) · [Stable release sign-off checklist](https://github.com/Maloyroyorko/JWT-Sentinel/issues/2).
 
 The suite covers strict parsing, deterministic malformed-input mutation, oversized and deeply nested inputs, cryptographic verification, local JWKS handling, claim policy, finding correlation, escaped report output, GUI result freshness and offline CLI operation.
 
