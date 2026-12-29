@@ -89,14 +89,22 @@ Supported signature algorithms include `HS256`, `HS384`, `HS512`, `RS256`, `RS38
 
 ## 🖥️ Using the desktop GUI
 
-1. Launch the desktop executable.
+1. Launch the desktop executable and open the **Token analyzer** tab.
 2. Paste a synthetic JWT or load a local token text file.
 3. Optionally enter the expected issuer and audience.
-4. Analyze the token and review the decoded fields, verification state, claims and findings.
+4. Analyze the token and explore the **Summary**, **Header**, **Claims**, **Findings**, and **Full report** tabs.
 5. To verify a signature, supply a local trusted PEM key, HMAC key file, or JWKS file through the relevant GUI action.
 6. Export JSON or HTML if needed.
 
 Changing the token or claim-policy inputs invalidates previous analysis results. Reanalyze before exporting. Store your token, key files and reports securely.
+
+### JSON editor
+
+Open the JSON editor tab to load a decoded header or claims document from your current analysis, edit a separate copy, validate and format it, and save the JSON file locally. Drafts do not modify the analyzed token or create a signed JWT.
+
+### New symmetric key
+
+Open the Symmetric keys tab, select HS256, HS384, or HS512, and generate a new randomized raw binary key file. The secret is not displayed in the interface or copied to the clipboard. Existing key files are not overwritten.
 
 ## ⌨️ CLI usage
 

@@ -17,6 +17,7 @@ class DesktopFreshnessTests(unittest.TestCase):
         self.app.issuer = Mock()
         self.app.audience = Mock()
         self.app.output = Mock()
+        self.app.views = {name: Mock() for name in ('Summary', 'Header', 'Claims', 'Findings', 'Full report')}
         self.app.status = Mock()
         self.app.result = None
         self.app.result_input = None

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0rc2 — Desktop workspace
+
+- High-contrast, readable desktop interface with dedicated token summary, header, claims, findings and full report views.
+- Independent JSON document editor with validation, formatting and local export.
+- Fresh random 256-, 384- and 512-bit HMAC key generation and exclusive private key-file creation.
+- Prominent credit to Maloy Roy Orko and expanded GUI smoke checks.
+
 ## 1.0.0rc1 — Offline release candidate
 
 - Offline token inspection, explicit-key verification and local JWKS analysis only.
