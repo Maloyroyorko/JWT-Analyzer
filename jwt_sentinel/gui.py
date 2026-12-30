@@ -11,6 +11,8 @@ from .policy import audit_claim_policy
 from .report import write_html
 from .workspace import generate_symmetric_key, parse_json_draft, json_matches, signature_metadata, encryption_metadata, KEY_BYTES
 
+from .local_keys import ALGORITHMS, generate_key, demo_token, storage_folder, set_storage_folder, export_text
+
 BG = "#111111"
 SURFACE = "#202020"
 INK = "#FFFFFF"
@@ -23,7 +25,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("JWT Sentinel | Offline JWT Workspace")
-        self.geometry("1120x850")
+        self.geometry("1240x850")
         self.minsize(780, 670)
         self.configure(bg=BG)
         self.option_add("*Font", ("Segoe UI", 11))
@@ -50,6 +52,9 @@ class App(tk.Tk):
         style.map("TCombobox", fieldbackground=[("readonly", SURFACE)], foreground=[("readonly", INK)])
         self.option_add("*TCombobox*Listbox.background", SURFACE)
         self.option_add("*TCombobox*Listbox.foreground", INK)
+        style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, foreground=INK, rowheight=30, bordercolor=BORDER)
+        style.configure("Treeview.Heading", background="#333333", foreground=INK, font=("Segoe UI", 11, "bold"))
+        style.map("Treeview", background=[("selected", "#FFFFFF")], foreground=[("selected", "#111111")])
         style.configure("TNotebook", background=BG, borderwidth=0)
         style.configure("TNotebook.Tab", padding=(14, 8), font=("Segoe UI", 11), background="#303030", foreground=INK)
         style.map("TNotebook.Tab", background=[("selected", SURFACE)], foreground=[("selected", BLUE)])
@@ -72,6 +77,11 @@ class App(tk.Tk):
         self._build_analyzer(analyzer)
         self._build_drafts(drafts)
         self._build_keys(keys)
+        inventory = ttk.Frame(self.workspace, padding=12)
+        self.workspace.add(inventory, text="Key library")
+        self.local_keys = {}
+        self.export_folder = storage_folder()
+        self._build_inventory(inventory)
         self.result = None
         self.result_input = None
         self.memory_key = None
@@ -108,7 +118,7 @@ class App(tk.Tk):
         bar.pack(fill="x", pady=(9, 4))
         actions = [("Analyze token", self.analyze), ("Load file", self.load_token),
                    ("Verify key file", self.verify_key), ("Verify JWKS file", self.verify_jwks),
-                   ("Export JSON", self.save_json), ("Export HTML", self.save_html), ("Clear token", self.clear_token)]
+                   ("Export JSON", self.save_json), ("Export HTML", self.save_html), ("Clear token", self.clear_token), ("Save JWT TXT", self._save_token_text)]
         for i, (label, command) in enumerate(actions):
             ttk.Button(bar, text=label, command=command,
                        style="Primary.TButton" if i == 0 else "TButton").grid(
@@ -175,6 +185,168 @@ class App(tk.Tk):
         ttk.Button(row, text="Verify with PEM public key", command=self._verify_pasted_pem).pack(side="left", padx=(0, 6))
         ttk.Button(row, text="Clear input", command=lambda: self.key_document.delete("1.0", "end")).pack(side="left")
         ttk.Label(parent, text="Only use trusted keys. Verification results appear in Token analyzer. No key is saved automatically.", wraplength=660, style="Muted.TLabel").pack(anchor="w", pady=(8, 0))
+
+    def _build_inventory(self, parent):
+        ttk.Label(parent, text="Local key library", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(parent, text="Generate signing keys locally. Select a row to inspect its public details or create a short-lived test JWT.", wraplength=760, style="Muted.TLabel").pack(anchor="w", pady=(3, 10))
+        controls = ttk.Frame(parent)
+        controls.pack(fill="x")
+        self.library_alg = tk.StringVar(value="HS256")
+        self.rsa_bits = tk.StringVar(value="2048")
+        ttk.Label(controls, text="Algorithm").pack(side="left")
+        ttk.Combobox(controls, textvariable=self.library_alg, values=ALGORITHMS, state="readonly", width=12).pack(side="left", padx=6)
+        ttk.Label(controls, text="RSA bits").pack(side="left")
+        ttk.Combobox(controls, textvariable=self.rsa_bits, values=("2048","3072","4096"), state="readonly", width=8).pack(side="left", padx=6)
+        ttk.Button(controls, text="Generate", style="Primary.TButton", command=self._create_library_key).pack(side="left", padx=6)
+        ttk.Button(controls, text="Storage folder", command=self._choose_storage).pack(side="right")
+        self.storage_label = tk.StringVar(value=str(self.export_folder or "No export folder selected"))
+        ttk.Label(parent, textvariable=self.storage_label, style="Muted.TLabel", wraplength=780).pack(anchor="w", pady=6)
+        self.key_table = ttk.Treeview(parent, columns=("kid","algorithm","kind","size","public","private"), show="headings", height=5, selectmode="browse")
+        for name, title, width in (("kid","Key ID",300),("algorithm","Algorithm",90),("kind","Type",75),("size","Size / curve",100),("public","Public",75),("private","Signing",75)):
+            self.key_table.heading(name, text=title)
+            self.key_table.column(name, width=width, minwidth=60, stretch=name=="kid")
+        self.key_table.pack(fill="x", pady=(4, 10))
+        self.key_table.bind("<<TreeviewSelect>>", self._library_selection_changed)
+        preview_controls = ttk.Frame(parent)
+        preview_controls.pack(fill="x")
+        ttk.Label(preview_controls, text="Selected key", style="Section.TLabel").pack(side="left")
+        self.preview_format = tk.StringVar(value="JWK")
+        formats = ttk.Combobox(preview_controls, textvariable=self.preview_format, values=("JWK","PEM"), width=8, state="readonly")
+        formats.pack(side="right", padx=6)
+        formats.bind("<<ComboboxSelected>>", lambda event: self._refresh_key_preview())
+        self.reveal_private = tk.BooleanVar(value=False)
+        ttk.Checkbutton(preview_controls, text="Reveal secret / private key", variable=self.reveal_private, command=self._refresh_key_preview).pack(side="right")
+        self.key_preview = self._text(parent, height=8, readonly=True)
+        self.key_preview.pack(fill="both", expand=True, pady=7)
+        actions = ttk.Frame(parent)
+        actions.pack(fill="x")
+        for i, (label, action) in enumerate((("Create test JWT",self._sign_demo),("Verify current JWT",self._verify_library_key),("Save selected key TXT",self._save_library_key),("Remove key",self._remove_library_key))):
+            ttk.Button(actions, text=label, command=action, style="Primary.TButton" if i==0 else "TButton").grid(row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
+            actions.columnconfigure(i%2,weight=1)
+        self.inventory_status = tk.StringVar(value="Keys are held in memory until you explicitly save them.")
+        ttk.Label(parent, textvariable=self.inventory_status, wraplength=790, style="Muted.TLabel").pack(anchor="w", pady=5)
+
+    def _library_selection_changed(self, _event=None):
+        self.reveal_private.set(False)
+        self._refresh_key_preview()
+
+    def _selected_library_key(self):
+        selected = self.key_table.selection()
+        return self.local_keys.get(selected[0]) if selected else None
+
+    def _create_library_key(self):
+        try:
+            key = generate_key(self.library_alg.get(), int(self.rsa_bits.get()))
+            self.local_keys[key.kid] = key
+            self.key_table.insert("", "end", iid=key.kid, values=(key.kid,key.alg,key.kind,key.size,"No" if key.kind=="oct" else "Yes","Yes"))
+            self.reveal_private.set(False)
+            self.key_table.selection_set(key.kid)
+            self.key_table.see(key.kid)
+            self._refresh_key_preview()
+            self.inventory_status.set("Generated locally. Select Reveal to inspect secret material.")
+        except (ValueError, ImportError, OSError) as exc:
+            messagebox.showerror("Key generation failed", str(exc))
+
+    def _key_preview_text(self, key, private):
+        if self.preview_format.get()=="PEM":
+            return key.pem(private)
+        return json.dumps(key.jwk(private), indent=2, ensure_ascii=True)
+
+    def _refresh_key_preview(self):
+        key = self._selected_library_key()
+        if key is None:
+            self._replace_readonly(self.key_preview, "")
+            return
+        if key.kind=="oct" and self.preview_format.get()=="PEM":
+            self.preview_format.set("JWK")
+        try:
+            if key.kind=="oct" and not self.reveal_private.get():
+                value = json.dumps({"kty":"oct","kid":key.kid,"alg":key.alg,"k":"[hidden]"}, indent=2)
+            else:
+                value = self._key_preview_text(key, self.reveal_private.get())
+            self._replace_readonly(self.key_preview, value)
+        except (ValueError, ImportError) as exc:
+            self.inventory_status.set(str(exc))
+
+    def _choose_storage(self):
+        folder = filedialog.askdirectory(title="Select JWT Sentinel export folder", mustexist=True, initialdir=str(self.export_folder or Path.home()))
+        if folder:
+            try:
+                self.export_folder = set_storage_folder(folder)
+                self.storage_label.set(str(self.export_folder))
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Storage error", str(exc))
+
+    def _export_folder_ready(self):
+        if not self.export_folder:
+            self._choose_storage()
+        return self.export_folder is not None
+
+    def _save_library_key(self):
+        key = self._selected_library_key()
+        if key is None:
+            self.inventory_status.set("Select a key first.")
+            return
+        private = key.kind=="oct" or self.reveal_private.get()
+        if private and not messagebox.askyesno("Sensitive export", "Save secret/private key as unencrypted TXT? Use only test keys and a private folder."):
+            return
+        if not self._export_folder_ready(): return
+        try:
+            path = export_text(self.export_folder, "key", self._key_preview_text(key, private))
+            self.inventory_status.set("Saved: " + str(path))
+        except (ValueError, OSError, ImportError) as exc:
+            messagebox.showerror("Export failed", str(exc))
+
+    def _save_token_text(self):
+        token = self.token.get("1.0","end").strip()
+        if not token:
+            self.status.set("No token to save.")
+            return
+        if not messagebox.askyesno("Token export", "Save this token as unencrypted TXT in the selected storage folder?"):
+            return
+        if not self._export_folder_ready(): return
+        try:
+            path = export_text(self.export_folder, "token", token)
+            self.status.set("Saved: " + str(path))
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Export failed", str(exc))
+
+    def _sign_demo(self):
+        key = self._selected_library_key()
+        if key is None:
+            self.inventory_status.set("Select a key first.")
+            return
+        try:
+            token = demo_token(key)
+            self.clear_token()
+            self.token.insert("1.0", token)
+            self._verify_library_key()
+        except (ValueError, ImportError) as exc:
+            messagebox.showerror("Test JWT generation failed", str(exc))
+
+    def _verify_library_key(self):
+        key = self._selected_library_key()
+        if key is None:
+            self.inventory_status.set("Select a key first.")
+            return
+        self.analyze()
+        if not self._has_current_result(): return
+        if self.result.header.get("alg") != key.alg:
+            self.inventory_status.set("Selected key algorithm does not match the token.")
+            return
+        verify_with_error(self.result, key.verification_key())
+        self.render()
+        self.workspace.select(0)
+        self.result_tabs.select(0)
+
+    def _remove_library_key(self):
+        key = self._selected_library_key()
+        if key is not None:
+            self.local_keys.pop(key.kid, None)
+            self.key_table.delete(key.kid)
+            self.reveal_private.set(False)
+            self._refresh_key_preview()
+            self.inventory_status.set("Removed from the in-memory library. Saved files are unchanged.")
 
     def _generate_memory_key(self):
         self.memory_algorithm = self.key_algorithm.get()
@@ -477,4 +649,8 @@ def main():
         finally:
             app.destroy()
         return
-    App().mainloop()
+    app = App()
+    if "--setup" in sys.argv[1:] or app.export_folder is None:
+        app.after_idle(app._choose_storage)
+    app.mainloop()
+
