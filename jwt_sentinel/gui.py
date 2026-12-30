@@ -640,6 +640,17 @@ def main():
             app._clear_memory_key()
             if app.memory_key is not None:
                 raise RuntimeError("In-memory key clear failed")
+            app.workspace.select(3)
+            app.library_alg.set("RS256")
+            app.rsa_bits.set("2048")
+            app._create_library_key()
+            app.update()
+            selected = app._selected_library_key()
+            if selected is None or selected.alg != "RS256":
+                raise RuntimeError("RSA key library smoke check failed")
+            app._sign_demo()
+            if not app._has_current_result() or not app.result.verified or app.result.header.get("alg") != "RS256":
+                raise RuntimeError("RSA token signing/verification smoke check failed")
             app.update_idletasks()
             app.workspace.select(0)
             app.issuer.set("changed")
