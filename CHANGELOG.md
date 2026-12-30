@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0rc4 — Local signing-key workspace
+
+- Selectable in-app key library with HMAC, RSA, RSA-PSS, ECDSA and Ed25519 test keys.
+- Public JWK/PEM previews and explicit secret/private-key TXT export.
+- Local demonstration JWT signing and verification.
+- Configurable export folder and Windows installation script.
+- Packaged GUI smoke check exercises RSA signing and verification.
+
 ## 1.0.0rc3 — In-app verification workspace
 
 - Monochrome high-contrast desktop theme and clear-token control.
