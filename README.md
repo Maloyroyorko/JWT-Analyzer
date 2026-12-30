@@ -106,6 +106,31 @@ Open the JSON editor tab to load a decoded header or claims document from your c
 
 Open **Keys & verification**, select HS256, HS384, or HS512, and generate a new random key inside the app. The key remains in app memory and is masked by default. No key file is created. Load a trusted existing Base64url key or clear the current key when finished. The app does not guarantee secure memory erasure.
 
+### Key library (current source)
+
+The monochrome desktop workspace includes an in-memory key library. Choose a signature algorithm, choose the RSA bit length if applicable, then click **Generate**. Each key appears as a selectable row with its ID, type and size.
+
+- HMAC: HS256, HS384, HS512.
+- RSA: RS256, RS384, RS512, PS256, PS384, PS512; 2048/3072/4096 bits.
+- ECDSA: ES256, ES384, ES512 (P-256, P-384, P-521).
+- OKP: EdDSA (Ed25519).
+- Inspect JWK or asymmetric PEM in the app. Private material is hidden until requested.
+- **Create test JWT** signs a 15-minute synthetic JWT using the selected generated key, with a reserved test issuer and audience. The analyzer opens and verifies the new token locally.
+- **Verify current JWT** checks the active token with the selected key.
+- **Save selected key TXT** and **Save JWT TXT** export only on explicit request, to the configured folder. Secret/private exports and token exports require confirmation. TXT files are not encrypted; use a private storage folder and test material.
+
+Keys are retained for the current app session; saved TXT files remain after closing. The existing verification tab accepts trusted key data separately. The JSON editor compares decoded JSON, not its signature.
+
+#### Windows storage setup
+
+The source includes `scripts/install-windows.ps1`, which installs a locally built Windows GUI executable after checking its SHA-256 against a separately trusted checksum, prompts for an application installation folder and a private export folder, and creates a desktop shortcut. Run it with the matching newly built executable and its verified checksum:
+
+```powershell
+.\scripts\install-windows.ps1 -Executable .\dist\jwt-sentinel-gui.exe -ExpectedSHA256 "<verified SHA-256>"
+```
+
+The portable app prompts for the same export folder at first launch if no preference exists. Change it from **Key library → Storage folder**. The new source functionality requires a new build; the RC3 release binaries listed above predate it.
+
 ### Signature and encryption metadata
 
 The Signature / JWE tab reports declared algorithms, signature size and verification state for compact JWS tokens. For five-part compact JWE input, it inspects declared key-management and encryption algorithms and component sizes only. It does not decrypt or authenticate encrypted content. Signing and encryption are distinct operations.
