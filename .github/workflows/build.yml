@@ -56,6 +56,10 @@ jobs:
           marker="$RUNNER_TEMP/jwt-sentinel-gui-ok.txt"
           timeout 30s xvfb-run -a ./dist/jwt-sentinel-gui --smoke-test "$marker"
           grep -Fx 'JWT Sentinel GUI smoke passed' "$marker"
+      - name: Package installer script
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item scripts/install-windows.ps1 dist/install-windows.ps1
       - name: Generate checksums
         run: python scripts/write_checksums.py ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
@@ -63,7 +67,7 @@ jobs:
           name: jwt-sentinel-${{ matrix.name }}
           path: dist/*
   release:
-    if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Publish offline JWT Sentinel 1.0.0 RC3')
+    if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Publish offline JWT Sentinel 1.0.0 RC4')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -74,7 +78,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0-rc.3' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0-rc.4' }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/') || contains(github.ref_name, '-rc') }}
           make_latest: ${{ (!startsWith(github.ref, 'refs/tags/') || contains(github.ref_name, '-rc')) && 'false' || 'true' }}
