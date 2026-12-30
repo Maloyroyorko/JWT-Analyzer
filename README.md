@@ -14,6 +14,8 @@ JWT Sentinel is an offline Python CLI and desktop application for inspecting com
 
 ## 📥 Downloads
 
+**RC4 source update:** the new release is built and published after the automated Windows/Linux checks pass. Check [RC4 releases](https://github.com/Maloyroyorko/JWT-Sentinel/releases) and [build workflow](https://github.com/Maloyroyorko/JWT-Sentinel/actions/workflows/build.yml). RC3 downloads below are the previous version until RC4 is published.
+
 **[Official release page](https://github.com/Maloyroyorko/JWT-Sentinel/releases/tag/v1.0.0-rc.3)**
 
 | Operating system | Application | Download |
